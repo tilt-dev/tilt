@@ -723,9 +723,9 @@ export const COLUMNS: Column<RowValues>[] = [
 // With the details panel open, the list shows a few fixed-width columns;
 // only the name stretches.
 const CONDENSED_WIDTHS: { [id: string]: number } = {
-  starred: 40,
-  lastDeployTime: 100,
-  trigger: 84,
+  starred: 29, // 13px star; first column, so 10px left padding
+  lastDeployTime: 86, // fits the "Updated" heading and its sort arrow
+  trigger: 36, // 24px button
   Status: 176,
   statusIcons: 60,
 }
@@ -785,8 +785,9 @@ const condensedColumn = (id: string): Column<RowValues> => {
   return {
     ...c,
     width: width ? `${width}px` : "auto",
-    // Short header to fit the narrow list
+    // Short headers to fit the narrow list
     ...(id === "name" ? { Header: "Name" } : {}),
+    ...(id === "trigger" ? { Header: "" } : {}),
   }
 }
 

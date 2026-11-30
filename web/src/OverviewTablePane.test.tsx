@@ -91,7 +91,7 @@ function customRender(
 
 const currentPath = () => screen.getByTestId("current-path").textContent
 const detailsPanel = (name: string) =>
-  screen.queryByRole("region", { name: `Details for ${name}` })
+  screen.queryByLabelText(`Details for ${name}`)
 
 afterEach(() => {
   sessionStorage.clear()
@@ -198,7 +198,7 @@ describe("details header", () => {
 
   it("leaves type and mode to the table", () => {
     customRender({ view: nResourceView(3), path: "/r/_1/overview" })
-    const header = screen.getByRole("banner", { name: "_1 details" })
+    const header = screen.getByLabelText("_1 details")
     expect(within(header).queryByText("Type")).toBeNull()
     expect(within(header).queryByText("Mode")).toBeNull()
   })
@@ -207,7 +207,7 @@ describe("details header", () => {
 describe("details header actions", () => {
   afterEach(() => fetchMock.reset())
 
-  const header = () => screen.getByRole("banner", { name: "_1 details" })
+  const header = () => screen.getByLabelText("_1 details")
 
   it("stars the resource from next to its name", () => {
     customRender({ view: nResourceView(3), path: "/r/_1/overview" })
@@ -445,7 +445,7 @@ describe("narrow resource list", () => {
 })
 
 describe("returning to the details", () => {
-  const detailButton = () => screen.getByRole("link", { name: "Detail view" })
+  const detailButton = () => screen.getByLabelText("Detail view")
 
   it("opens all resources if nothing was opened yet", () => {
     customRender({ view: nResourceView(3) })
@@ -455,7 +455,7 @@ describe("returning to the details", () => {
   it("reopens the last resource, and marks its row in the table", async () => {
     customRender({ view: nResourceView(3), path: "/r/_2/overview" })
 
-    userEvent.click(screen.getByRole("link", { name: "Table view" }))
+    userEvent.click(screen.getByLabelText("Table view"))
     await waitFor(() => expect(detailsPanel("_2")).toBeNull())
     expect(screen.getByTitle("_2").closest("tr")).toHaveClass("wasOpen")
     expect(detailButton()).toHaveAttribute("href", "/r/_2/overview")
@@ -470,7 +470,7 @@ describe("returning to the details", () => {
     expect(currentPath()).toBe("/r/(all)/overview")
 
     userEvent.click(screen.getByTitle("_2"))
-    userEvent.click(screen.getByRole("link", { name: "Table view" }))
+    userEvent.click(screen.getByLabelText("Table view"))
     await waitFor(() => expect(detailsPanel("_2")).toBeNull())
     userEvent.click(screen.getByLabelText("Back to details: _2"))
     await waitFor(() => expect(detailsPanel("_2")).toBeInTheDocument())

@@ -165,8 +165,25 @@ const OverviewTableRoot = styled.section`
     margin-left: ${SizeUnit(1 / 2)};
     margin-right: 0;
 
+    /* Narrow list: tight padding everywhere */
+    td {
+      padding-left: 6px;
+      padding-right: 6px;
+    }
+
     td:last-child {
       padding-right: 12px;
+    }
+
+    /* No selection column here, so the first cell needs no extra indent */
+    td:first-child {
+      padding-left: 10px;
+    }
+    tr.isFocused td:first-child,
+    tr:focus td:first-child,
+    tr.isOpen td:first-child,
+    tr.wasOpen td:first-child {
+      padding-left: 8px;
     }
   }
 `
