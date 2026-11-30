@@ -1,16 +1,22 @@
 package tracer
 
 import (
+	"context"
+
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
 )
 
 const tracerName = "tilt.dev/usage"
 
-func InitOpenTelemetry(exporter sdktrace.SpanExporter) trace.Tracer {
+// InitOpenTelemetry creates a tracer that sends spans to the exporter.
+// The tracer stops when ctx is done.
+func InitOpenTelemetry(ctx context.Context, exporter sdktrace.SpanExporter) trace.Tracer {
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSampler(sdktrace.AlwaysSample()))
 	sp := sdktrace.NewBatchSpanProcessor(exporter)
 	tp.RegisterSpanProcessor(sp)
-	tracer := tp.Tracer(tracerName)
-	return tracer
+	context.AfterFunc(ctx, func() {
+		_ = tp.Shutdown(context.Background())
+	})
+	return tp.Tracer(tracerName)
 }
