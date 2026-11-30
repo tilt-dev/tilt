@@ -73,7 +73,7 @@ describe("HeaderBar", () => {
         "Filter resources by name"
       ) as HTMLInputElement
       userEvent.type(filter, "existing")
-      filter.blur()
+      act(() => filter.blur())
       expect(filter).not.toHaveFocus()
 
       act(() => {
