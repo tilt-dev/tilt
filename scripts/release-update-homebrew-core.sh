@@ -8,8 +8,21 @@
 
 set -euo pipefail
 
-if [[ "${GITHUB_TOKEN-}" == "" ]]; then
-    echo "Missing GITHUB_TOKEN"
+# Uses $GITHUB_TOKEN if set, otherwise the token from `gh auth login`.
+# The token needs the `workflow` scope, because pushing a branch to your
+# homebrew-core fork may include upstream changes to .github/workflows.
+# To get one: gh auth login --scopes workflow
+GITHUB_TOKEN="${GITHUB_TOKEN:-$(gh auth token 2>/dev/null || true)}"
+if [[ "$GITHUB_TOKEN" == "" ]]; then
+    echo "Missing GITHUB_TOKEN. Set it, or run: gh auth login --scopes workflow"
+    exit 1
+fi
+
+SCOPES=$(curl -fsS -o /dev/null -D - -H "Authorization: Bearer $GITHUB_TOKEN" \
+              https://api.github.com/user | tr -d '\r' | grep -i '^x-oauth-scopes:' || true)
+if ! [[ "$SCOPES" =~ (^|[ ,:])workflow(,|$) ]]; then
+    echo "GITHUB_TOKEN is missing the 'workflow' scope (${SCOPES:-no scopes found})."
+    echo "Unset GITHUB_TOKEN to use your gh login, or run: gh auth login --scopes workflow"
     exit 1
 fi
 
