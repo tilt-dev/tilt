@@ -1,7 +1,7 @@
 import React from "react"
 import { createRoot } from "react-dom/client"
 import ReactModal from "react-modal"
-import { BrowserRouter } from "react-router-dom"
+import { BrowserRouter } from "react-router"
 import { HUDFromContext } from "./HUD"
 import "./index.scss"
 import { InterfaceVersionProvider } from "./InterfaceVersion"
@@ -11,12 +11,7 @@ ReactModal.setAppElement("#root")
 
 let app = (
   <ThemeProvider>
-    <BrowserRouter
-      future={{
-        v7_relativeSplatPath: true,
-        v7_startTransition: true,
-      }}
-    >
+    <BrowserRouter>
       <InterfaceVersionProvider>
         <HUDFromContext />
       </InterfaceVersionProvider>

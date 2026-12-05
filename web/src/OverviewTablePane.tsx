@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { Link, useNavigate } from "react-router"
 import styled, { createGlobalStyle } from "styled-components"
 import { ApiButtonType, buttonsForComponent } from "./ApiButton"
 import { ReactComponent as DetailViewSvg } from "./assets/svg/detail-view-icon.svg"
