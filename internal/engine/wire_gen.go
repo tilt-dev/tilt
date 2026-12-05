@@ -67,7 +67,7 @@ func provideFakeBuildAndDeployer(ctx context.Context, docker2 docker.Client, kCl
 	}
 	buildOrder := DefaultBuildOrder(imageBuildAndDeployer, dockerComposeBuildAndDeployer, localTargetBuildAndDeployer, liveupdatesUpdateMode)
 	spanExporter := _wireSpanExporterValue
-	traceTracer := tracer.InitOpenTelemetry(spanExporter)
+	traceTracer := tracer.InitOpenTelemetry(ctx, spanExporter)
 	compositeBuildAndDeployer := NewCompositeBuildAndDeployer(buildOrder, traceTracer)
 	return compositeBuildAndDeployer, nil
 }

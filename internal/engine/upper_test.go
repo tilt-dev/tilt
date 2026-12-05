@@ -3331,7 +3331,7 @@ func newTestFixture(t *testing.T, options ...fixtureOptions) *testFixture {
 
 	ret.disableEnvAnalyticsOpt()
 
-	tc := telemetry.NewController(clock, tracer.NewSpanCollector(ctx))
+	tc := telemetry.NewController(clock, tracer.NewSpanCollector())
 	podm := k8srollout.NewPodMonitor(clock)
 
 	uss := uisession.NewSubscriber(cdc)

@@ -121,7 +121,7 @@ func newTCFixture(t *testing.T) *tcFixture {
 		temp:  temp,
 		clock: fakeClock{now: time.Unix(1551202573, 0)},
 		st:    st,
-		sc:    tracer.NewSpanCollector(ctx),
+		sc:    tracer.NewSpanCollector(),
 		spans: []trace.ReadOnlySpan{tracetest.SpanStub{}.Snapshot()},
 	}
 }

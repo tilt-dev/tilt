@@ -25,9 +25,6 @@ github.com/adrg/xdg/internal/pathutil
 # github.com/agext/levenshtein v1.2.3
 ## explicit
 github.com/agext/levenshtein
-# github.com/akutz/memconn v0.1.0
-## explicit
-github.com/akutz/memconn
 # github.com/alessio/shellescape v1.4.1
 ## explicit; go 1.14
 github.com/alessio/shellescape
