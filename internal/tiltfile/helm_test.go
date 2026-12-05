@@ -242,6 +242,29 @@ k8s_yaml(yml)
 	f.loadErrString("helm: for parameter \"set\"", "string", "List", "type dict")
 }
 
+func TestHelmSetLiteralArgs(t *testing.T) {
+	f := newFixture(t)
+
+	f.file("helm/Chart.yaml", chartYAML)
+	f.file("helm/templates/config.yaml", `apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: literal-config
+data:
+  value: {{ .Values.value | quote }}
+`)
+	f.file("Tiltfile", `
+yml = helm('./helm', set_literal=['value=[1.2.3.4, 5.6.7.8]'])
+k8s_yaml(yml)
+`)
+
+	f.load()
+
+	m := f.assertNextManifestUnresourced("literal-config")
+	yaml := m.K8sTarget().YAML
+	assert.Contains(t, yaml, `value: '[1.2.3.4, 5.6.7.8]'`)
+}
+
 const exampleHelmV2VersionOutput = `Client: v2.12.3geecf22f`
 const exampleHelmV3_0VersionOutput = `v3.0.0`
 const exampleHelmV3_1VersionOutput = `v3.1.0`
