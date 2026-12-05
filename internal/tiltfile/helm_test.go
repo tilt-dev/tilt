@@ -262,7 +262,7 @@ k8s_yaml(yml)
 
 	m := f.assertNextManifestUnresourced("literal-config")
 	yaml := m.K8sTarget().YAML
-	assert.Contains(t, yaml, `value: "[1.2.3.4, 5.6.7.8]"`)
+	assert.Contains(t, yaml, `value: '[1.2.3.4, 5.6.7.8]'`)
 }
 
 const exampleHelmV2VersionOutput = `Client: v2.12.3geecf22f`
