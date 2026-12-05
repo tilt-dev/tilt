@@ -43,9 +43,7 @@ function ApiButtonProviders({
   setError,
 }: PropsWithChildren<ApiButtonProviderProps>) {
   return (
-    <MemoryRouter
-      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-    >
+    <MemoryRouter>
       <HudErrorContextProvider setError={setError ?? (() => {})}>
         <tiltfileKeyContext.Provider value="test">
           <SnackbarProvider>{children}</SnackbarProvider>

@@ -23,10 +23,7 @@ const DisplayOptions = ({
     [Flag.Labels]: true,
   })
   return (
-    <MemoryRouter
-      initialEntries={["/"]}
-      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-    >
+    <MemoryRouter initialEntries={["/"]}>
       <FeaturesTestProvider value={features}>
         <ResourceGroupsContextProvider>
           <ResourceListOptionsProvider

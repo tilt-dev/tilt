@@ -18,13 +18,7 @@ describe("StarredResourceBar", () => {
     render(
       <StarredResourceBar resources={TEST_RESOURCES} unstar={unstarSpy} />,
       {
-        wrapper: ({ children }) => (
-          <MemoryRouter
-            future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-          >
-            {children}
-          </MemoryRouter>
-        ),
+        wrapper: ({ children }) => <MemoryRouter>{children}</MemoryRouter>,
       }
     )
   })
