@@ -120,10 +120,6 @@ func (ws *WebsocketSubscriber) Stream(ctx context.Context) {
 
 	ws.sendView(ctx, view)
 
-	if view.UiSession != nil {
-		ws.onSessionUpdateSent(ctx, view.UiSession)
-	}
-
 	debouncer := time.NewTimer(200 * time.Millisecond)
 	defer func() {
 		if !debouncer.Stop() {
@@ -139,10 +135,6 @@ func (ws *WebsocketSubscriber) Stream(ctx context.Context) {
 		view := ws.toViewUpdate()
 		if view != nil {
 			ws.sendView(ctx, view)
-
-			if view.UiSession != nil {
-				ws.onSessionUpdateSent(ctx, view.UiSession)
-			}
 		}
 
 		ws.q.Done(item)
@@ -173,20 +165,6 @@ func (ws *WebsocketSubscriber) SendUISessionUpdate(ctx context.Context, uiSessio
 	ws.mu.Unlock()
 
 	ws.q.Add(true)
-}
-
-// If a session update triggered an analytics nudge, record it so that we don't
-// nudge again.
-func (ws *WebsocketSubscriber) onSessionUpdateSent(ctx context.Context, uiSession *v1alpha1.UISession) {
-	state := ws.st.RLockState()
-	surfaced := !state.AnalyticsNudgeSurfaced
-	ws.st.RUnlockState()
-
-	if uiSession != nil && uiSession.Status.NeedsAnalyticsNudge && !surfaced {
-		// If we're showing the nudge and no one's told the engine
-		// state about it yet... tell the engine state.
-		ws.st.Dispatch(store.AnalyticsNudgeSurfacedAction{})
-	}
 }
 
 // Sends a UIResource update on the websocket.

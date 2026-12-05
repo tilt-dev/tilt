@@ -2263,38 +2263,6 @@ k8s_yaml('snack.yaml')`
 	})
 }
 
-func TestSetAnalyticsOpt(t *testing.T) {
-	f := newTestFixture(t)
-
-	opt := func(ia InitAction) InitAction {
-		ia.AnalyticsUserOpt = analytics.OptIn
-		return ia
-	}
-
-	f.Start([]model.Manifest{}, opt)
-	f.store.Dispatch(store.AnalyticsUserOptAction{Opt: analytics.OptOut})
-	f.WaitUntil("opted out", func(state store.EngineState) bool {
-		return state.AnalyticsEffectiveOpt() == analytics.OptOut
-	})
-
-	// if we don't wait for 1 here, it's possible the state flips to out and back to in before the subscriber sees it,
-	// and we end up with no events
-	f.opter.WaitUntilCount(t, 1)
-
-	f.store.Dispatch(store.AnalyticsUserOptAction{Opt: analytics.OptIn})
-	f.WaitUntil("opted in", func(state store.EngineState) bool {
-		return state.AnalyticsEffectiveOpt() == analytics.OptIn
-	})
-
-	f.opter.WaitUntilCount(t, 2)
-
-	err := f.Stop()
-	if !assert.NoError(t, err) {
-		return
-	}
-	assert.Equal(t, []analytics.Opt{analytics.OptOut, analytics.OptIn}, f.opter.Calls())
-}
-
 func TestFeatureFlagsStoredOnState(t *testing.T) {
 	f := newTestFixture(t)
 
@@ -3118,7 +3086,6 @@ type testFixture struct {
 	dcc                        *dockercompose.FakeDCClient
 	tfl                        *tiltfile.FakeTiltfileLoader
 	realTFL                    tiltfile.TiltfileLoader
-	opter                      *tiltanalytics.FakeOpter
 	dp                         *dockerprune.DockerPruner
 	fe                         *cmd.FakeExecer
 	fpm                        *cmd.FakeProberManager
@@ -3318,7 +3285,6 @@ func newTestFixture(t *testing.T, options ...fixtureOptions) *testFixture {
 		dcc:                   fakeDcc,
 		tfl:                   tfl,
 		realTFL:               realTFL,
-		opter:                 to,
 		dp:                    dp,
 		fe:                    fe,
 		fpm:                   fpm,

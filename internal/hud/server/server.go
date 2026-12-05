@@ -27,7 +27,6 @@ import (
 	"github.com/tilt-dev/tilt/pkg/assets"
 	"github.com/tilt-dev/tilt/pkg/model"
 	proto_webview "github.com/tilt-dev/tilt/pkg/webview"
-	"github.com/tilt-dev/wmclient/pkg/analytics"
 )
 
 const TiltTokenCookieName = "Tilt-Token"
@@ -42,10 +41,6 @@ type analyticsPayload struct {
 	Verb string            `json:"verb"`
 	Name string            `json:"name"`
 	Tags map[string]string `json:"tags"`
-}
-
-type analyticsOptPayload struct {
-	Opt string `json:"opt"`
 }
 
 type triggerPayload struct {
@@ -88,7 +83,6 @@ func ProvideHeadsUpServer(
 	r.Handle("/api/view", s.requireToken(http.HandlerFunc(s.ViewJSON)))
 	r.Handle("/api/dump/engine", s.requireToken(http.HandlerFunc(s.DumpEngineJSON)))
 	r.Handle("/api/analytics", s.requireToken(http.HandlerFunc(s.HandleAnalytics)))
-	r.Handle("/api/analytics_opt", s.requireToken(http.HandlerFunc(s.HandleAnalyticsOpt)))
 	r.Handle("/api/trigger", s.requireToken(http.HandlerFunc(s.HandleTrigger)))
 	r.Handle("/api/override/trigger_mode", s.requireToken(http.HandlerFunc(s.HandleOverrideTriggerMode)))
 	r.Handle("/api/snapshot/{snapshot_id}", s.requireToken(http.HandlerFunc(s.SnapshotJSON)))
@@ -229,34 +223,6 @@ func (s *HeadsUpServer) SnapshotJSON(w http.ResponseWriter, req *http.Request) {
 	if err != nil {
 		http.Error(w, fmt.Sprintf("Error rendering view payload: %v", err), http.StatusInternalServerError)
 	}
-}
-
-func (s *HeadsUpServer) HandleAnalyticsOpt(w http.ResponseWriter, req *http.Request) {
-	if req.Method != http.MethodPost {
-		http.Error(w, "must be POST request", http.StatusBadRequest)
-		return
-	}
-
-	var payload analyticsOptPayload
-
-	decoder := json.NewDecoder(req.Body)
-	err := decoder.Decode(&payload)
-	if err != nil {
-		http.Error(w, fmt.Sprintf("error parsing JSON payload: %v", err), http.StatusBadRequest)
-		return
-	}
-
-	opt, err := analytics.ParseOpt(payload.Opt)
-	if err != nil {
-		http.Error(w, fmt.Sprintf("error parsing opt '%s': %v", payload.Opt, err), http.StatusBadRequest)
-	}
-
-	// only logging on opt-in, because, well, opting out means the user just told us not to report data on them!
-	if opt == analytics.OptIn {
-		s.a.Incr("analytics.opt.in", nil)
-	}
-
-	s.store.Dispatch(store.AnalyticsUserOptAction{Opt: opt})
 }
 
 func (s *HeadsUpServer) HandleAnalytics(w http.ResponseWriter, req *http.Request) {

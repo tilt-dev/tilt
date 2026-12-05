@@ -10,7 +10,6 @@ import (
 	"github.com/tilt-dev/tilt/pkg/logger"
 	"github.com/tilt-dev/tilt/pkg/model"
 	"github.com/tilt-dev/tilt/pkg/model/logstore"
-	"github.com/tilt-dev/wmclient/pkg/analytics"
 )
 
 type ErrorAction struct {
@@ -119,16 +118,6 @@ func objRefHumanReadable(obj v1.ObjectReference) string {
 	}
 	return fmt.Sprintf("%s %s/%s", kind, obj.Namespace, obj.Name)
 }
-
-type AnalyticsUserOptAction struct {
-	Opt analytics.Opt
-}
-
-func (AnalyticsUserOptAction) Action() {}
-
-type AnalyticsNudgeSurfacedAction struct{}
-
-func (AnalyticsNudgeSurfacedAction) Action() {}
 
 type TiltCloudStatusReceivedAction struct {
 	SuggestedTiltVersion string
