@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"log"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -50,10 +49,6 @@ func (c *logsCmd) run(ctx context.Context, args []string) error {
 
 	a.Incr("cmd.logs", nil)
 	defer a.Flush(time.Second)
-
-	if ok, reason := analytics.IsAnalyticsDisabledFromEnv(); ok {
-		log.Printf("Tilt analytics disabled: %s", reason)
-	}
 
 	// For `tilt logs`, the resources are passed as extra args.
 	logResourcesFlag = args

@@ -120,6 +120,9 @@ type UISessionStatus struct {
 
 	// NeedsAnalyticsNudge reports whether the UI hasn't opted in or out
 	// of analytics, and the UI should nudge them to do so.
+	//
+	// deprecated: no longer populated
+	//
 	// +optional
 	NeedsAnalyticsNudge bool `json:"needsAnalyticsNudge,omitempty" protobuf:"varint,2,opt,name=needsAnalyticsNudge"`
 

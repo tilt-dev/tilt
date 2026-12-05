@@ -194,26 +194,6 @@ func TestStateToViewTiltfileLog(t *testing.T) {
 	assert.Equal(t, "(Tiltfile)", v.LogList.Spans[string(spanID)].ManifestName)
 }
 
-func TestNeedsNudgeSet(t *testing.T) {
-	state := newState(nil)
-
-	m := fooManifest
-	targ := store.NewManifestTarget(m)
-	targ.State = &store.ManifestState{}
-	state.UpsertManifestTarget(targ)
-
-	v := completeProtoView(t, *state)
-
-	assert.False(t, v.UiSession.Status.NeedsAnalyticsNudge,
-		"LastSuccessfulDeployTime not set, so NeedsNudge should not be set")
-
-	targ.State = &store.ManifestState{LastSuccessfulDeployTime: time.Now()}
-	state.UpsertManifestTarget(targ)
-
-	v = completeProtoView(t, *state)
-	assert.True(t, v.UiSession.Status.NeedsAnalyticsNudge)
-}
-
 func TestTriggerMode(t *testing.T) {
 	state := newState(nil)
 	m := fooManifest

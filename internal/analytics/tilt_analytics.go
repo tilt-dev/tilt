@@ -13,7 +13,6 @@ const TagSubcommand = "subcommand"
 
 // An Analytics that allows opting in/out at runtime.
 type TiltAnalytics struct {
-	opter       AnalyticsOpter
 	a           analytics.Analytics
 	tiltVersion string
 
@@ -29,10 +28,9 @@ type optSet struct {
 	tiltfile analytics.Opt
 }
 
-// An AnalyticsOpter can record a user's choice (opt-in or opt-out)
+// An AnalyticsOpter reads the user's choice (opt-in or opt-out)
 // in re: Tilt recording analytics.
 type AnalyticsOpter interface {
-	SetUserOpt(opt analytics.Opt) error
 	ReadUserOpt() (analytics.Opt, error)
 }
 
@@ -42,11 +40,10 @@ func NewTiltAnalytics(opter AnalyticsOpter, a analytics.Analytics, tiltVersion s
 		return nil, err
 	}
 	envOpt := analytics.OptDefault
-	if ok, _ := IsAnalyticsDisabledFromEnv(); ok {
+	if IsAnalyticsDisabledFromEnv() {
 		envOpt = analytics.OptOut
 	}
 	return &TiltAnalytics{
-		opter:       opter,
 		a:           a,
 		tiltVersion: tiltVersion,
 		opt: &optSet{
@@ -120,21 +117,12 @@ func (ta *TiltAnalytics) EffectiveOpt() analytics.Opt {
 	return ta.opt.user
 }
 
-func (ta *TiltAnalytics) SetUserOpt(opt analytics.Opt) error {
-	if opt == ta.opt.user {
-		return nil
-	}
-	ta.opt.user = opt
-	return ta.opter.SetUserOpt(opt)
-}
-
 func (ta *TiltAnalytics) SetTiltfileOpt(opt analytics.Opt) {
 	ta.opt.tiltfile = opt
 }
 
 func (ta *TiltAnalytics) WithoutGlobalTags() analytics.Analytics {
 	return &TiltAnalytics{
-		opter:       ta.opter,
 		a:           ta.a.WithoutGlobalTags(),
 		tiltVersion: ta.tiltVersion,
 		opt:         ta.opt,

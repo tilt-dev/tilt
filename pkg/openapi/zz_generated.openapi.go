@@ -8532,7 +8532,7 @@ func schema_pkg_apis_core_v1alpha1_UISessionStatus(ref common.ReferenceCallback)
 					},
 					"needsAnalyticsNudge": {
 						SchemaProps: spec.SchemaProps{
-							Description: "NeedsAnalyticsNudge reports whether the UI hasn't opted in or out of analytics, and the UI should nudge them to do so.",
+							Description: "NeedsAnalyticsNudge reports whether the UI hasn't opted in or out of analytics, and the UI should nudge them to do so.\n\ndeprecated: no longer populated",
 							Type:        []string{"boolean"},
 							Format:      "",
 						},

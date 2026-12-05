@@ -35,11 +35,6 @@ func (os *userOptSetting) ReadUserOpt() (analytics.Opt, error) {
 	return os.opt, nil
 }
 
-func (os *userOptSetting) SetUserOpt(opt analytics.Opt) error {
-	os.opt = opt
-	return nil
-}
-
 func TestCount(t *testing.T) {
 	for _, test := range testCases(true, false, true) {
 		t.Run(test.name, func(t *testing.T) {
@@ -137,56 +132,6 @@ func TestOptPrecedence(t *testing.T) {
 
 			// compare strings for readability
 			assert.Equal(t, tc.expectedEffectiveOpt.String(), a.EffectiveOpt().String())
-		})
-	}
-}
-
-func analyticsViaTransition(t *testing.T, initialOpt, newOpt analytics.Opt) (*TiltAnalytics, *analytics.MemoryAnalytics) {
-	ma := analytics.NewMemoryAnalytics()
-	os := &userOptSetting{opt: initialOpt}
-	a, _ := NewTiltAnalytics(os, ma, versionTest)
-	a.opt.env = analytics.OptDefault
-	err := a.SetUserOpt(newOpt)
-	if !assert.NoError(t, err) {
-		assert.FailNow(t, err.Error())
-	}
-
-	if !assert.Equal(t, newOpt, os.opt) {
-		t.FailNow()
-	}
-
-	// wipe out the reports of opt-in/out, since those are side effects of test setup, not the test itself
-	ma.Counts = nil
-
-	return a, ma
-}
-
-type transitionTestCase struct {
-	name         string
-	initialOpt   analytics.Opt
-	newOpt       analytics.Opt
-	expectRecord bool
-}
-
-func TestOptTransitionIncr(t *testing.T) {
-	for _, test := range []transitionTestCase{
-		{"default -> out", analytics.OptDefault, analytics.OptOut, false},
-		{"default -> in", analytics.OptDefault, analytics.OptIn, true},
-		{"in -> out", analytics.OptIn, analytics.OptOut, false},
-		{"out -> in", analytics.OptOut, analytics.OptIn, true},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			a, ma := analyticsViaTransition(t, test.initialOpt, test.newOpt)
-			a.Incr("foo", testTags)
-			var expectedCounts []analytics.CountEvent
-			if test.expectRecord {
-				expectedCounts = append(expectedCounts, analytics.CountEvent{
-					Name: "foo",
-					Tags: testTags,
-					N:    1,
-				})
-			}
-			assert.Equal(t, expectedCounts, ma.Counts)
 		})
 	}
 }

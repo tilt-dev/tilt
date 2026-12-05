@@ -9,7 +9,6 @@ import (
 
 	"github.com/davecgh/go-spew/spew"
 
-	tiltanalytics "github.com/tilt-dev/tilt/internal/analytics"
 	"github.com/tilt-dev/tilt/internal/controllers/core/filewatch"
 	ctrltiltfile "github.com/tilt-dev/tilt/internal/controllers/core/tiltfile"
 	"github.com/tilt-dev/tilt/internal/engine/k8swatch"
@@ -144,10 +143,6 @@ func upperReducerFn(ctx context.Context, state *store.EngineState, action store.
 		ctrltiltfile.HandleConfigsReloaded(ctx, state, action)
 	case hud.DumpEngineStateAction:
 		handleDumpEngineStateAction(ctx, state)
-	case store.AnalyticsUserOptAction:
-		handleAnalyticsUserOptAction(state, action)
-	case store.AnalyticsNudgeSurfacedAction:
-		handleAnalyticsNudgeSurfacedAction(ctx, state)
 	case store.TiltCloudStatusReceivedAction:
 		handleTiltCloudStatusReceivedAction(state, action)
 	case store.PanicAction:
@@ -295,22 +290,6 @@ func handleHudExitAction(state *store.EngineState, action hud.ExitAction) {
 
 func handlePanicAction(state *store.EngineState, action store.PanicAction) {
 	state.PanicExited = action.Err
-}
-
-func handleAnalyticsUserOptAction(state *store.EngineState, action store.AnalyticsUserOptAction) {
-	state.AnalyticsUserOpt = action.Opt
-}
-
-// The first time we hear that the analytics nudge was surfaced, record a metric.
-// We double check !state.AnalyticsNudgeSurfaced -- i.e. that the state doesn't
-// yet know that we've surfaced the nudge -- to ensure that we only record this
-// metric once (since it's an anonymous metric, we can't slice it by e.g. # unique
-// users, so the numbers need to be as accurate as possible).
-func handleAnalyticsNudgeSurfacedAction(ctx context.Context, state *store.EngineState) {
-	if !state.AnalyticsNudgeSurfaced {
-		tiltanalytics.Get(ctx).Incr("analytics.nudge.surfaced", nil)
-		state.AnalyticsNudgeSurfaced = true
-	}
 }
 
 func handleTiltCloudStatusReceivedAction(state *store.EngineState, action store.TiltCloudStatusReceivedAction) {

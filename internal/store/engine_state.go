@@ -76,10 +76,9 @@ type EngineState struct {
 	VersionSettings      model.VersionSettings
 
 	// Analytics Info
-	AnalyticsEnvOpt        analytics.Opt
-	AnalyticsUserOpt       analytics.Opt // changes to this field will propagate into the TiltAnalytics subscriber + we'll record them as user choice
-	AnalyticsTiltfileOpt   analytics.Opt // Set by the Tiltfile. Overrides the UserOpt.
-	AnalyticsNudgeSurfaced bool          // this flag is set the first time we show the analytics nudge to the user.
+	AnalyticsEnvOpt      analytics.Opt
+	AnalyticsUserOpt     analytics.Opt // The user's choice when Tilt started.
+	AnalyticsTiltfileOpt analytics.Opt // Set by the Tiltfile. Overrides the UserOpt.
 
 	Features map[string]bool
 
@@ -579,7 +578,7 @@ func NewState() *EngineState {
 		model.MainTiltfileManifestName: NewTiltfileManifestState(model.MainTiltfileManifestName),
 	}
 
-	if ok, _ := tiltanalytics.IsAnalyticsDisabledFromEnv(); ok {
+	if tiltanalytics.IsAnalyticsDisabledFromEnv() {
 		ret.AnalyticsEnvOpt = analytics.OptOut
 	}
 
