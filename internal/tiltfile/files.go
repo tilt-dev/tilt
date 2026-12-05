@@ -196,6 +196,7 @@ func (s *tiltfileState) helm(thread *starlark.Thread, fn *starlark.Builtin, args
 	var namespace string
 	var valueFiles value.StringOrStringList
 	var set value.StringOrStringList
+	var setLiteral value.StringOrStringList
 	var kubeVersion string
 	var skip_crds bool
 
@@ -205,6 +206,7 @@ func (s *tiltfileState) helm(thread *starlark.Thread, fn *starlark.Builtin, args
 		"namespace?", &namespace,
 		"values?", &valueFiles,
 		"set?", &set,
+		"set_literal?", &setLiteral,
 		"kube_version?", &kubeVersion,
 		"skip_crds?", &skip_crds,
 	)
@@ -274,6 +276,9 @@ func (s *tiltfileState) helm(thread *starlark.Thread, fn *starlark.Builtin, args
 	}
 	for _, setArg := range set.Values {
 		cmd = append(cmd, "--set", setArg)
+	}
+	for _, setArg := range setLiteral.Values {
+		cmd = append(cmd, "--set-literal", setArg)
 	}
 
 	stdout, err := s.execLocalCmd(thread, model.Cmd{Argv: cmd, Dir: starkit.AbsWorkingDir(thread)}, execCommandOptions{
