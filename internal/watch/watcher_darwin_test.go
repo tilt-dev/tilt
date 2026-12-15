@@ -77,3 +77,55 @@ func TestMustScanSubDirs(t *testing.T) {
 		}
 	}
 }
+
+// TestBlockedConsumerLosesNoEvents verifies, against real FSEvents, that every
+// file written while the consumer is blocked still arrives.
+//
+// The watcher is built with NoDefer (aggressive delivery) and the events
+// channel is held unread while many files are written. A watcher that stalls
+// the FSEvents callback here makes FSEvents drop events and send
+// MustScanSubDirs.
+func TestBlockedConsumerLosesNoEvents(t *testing.T) {
+	root := tempdir.NewTempDirFixture(t).Path()
+	dw := &darwinNotify{
+		ignore: EmptyMatcher{},
+		logger: logger.NewTestLogger(bytes.NewBuffer(nil)),
+		stream: &fsevents.EventStream{
+			Latency: 0,
+			Flags:   fsevents.FileEvents | fsevents.NoDefer,
+			EventID: fsevents.LatestEventID(),
+		},
+		events: make(chan FileEvent),
+		errors: make(chan error),
+		stop:   make(chan struct{}),
+	}
+	dw.initAdd(root)
+	require.NoError(t, dw.Start())
+	defer dw.Close()
+
+	want := writeFiles(t, root, "file", 1000)
+	seen := map[string]bool{}
+	deadline := time.After(10 * time.Second)
+	for len(seen) < len(want) {
+		select {
+		case e := <-dw.events:
+			if filepath.Dir(e.Path()) == root {
+				seen[e.Path()] = true
+			}
+		case <-dw.errors:
+		case <-deadline:
+			t.Fatalf("saw %d of %d files", len(seen), len(want))
+		}
+	}
+}
+
+func writeFiles(t *testing.T, dir, prefix string, n int) []string {
+	t.Helper()
+	var paths []string
+	for i := 0; i < n; i++ {
+		p := filepath.Join(dir, fmt.Sprintf("%s%d.txt", prefix, i))
+		require.NoError(t, os.WriteFile(p, []byte("x"), 0644))
+		paths = append(paths, p)
+	}
+	return paths
+}
