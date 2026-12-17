@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"path/filepath"
 	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -35,7 +36,11 @@ func (s *Snapshotter) WriteSnapshot(ctx context.Context, path string) {
 		return
 	}
 
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE, 0644)
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		logger.Get(ctx).Errorf("Writing snapshot to file: %v", err)
+		return
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0644)
 	if err != nil {
 		logger.Get(ctx).Errorf("Writing snapshot to file: %v", err)
 		return
