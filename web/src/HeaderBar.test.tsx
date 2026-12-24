@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { act } from "react"
-import { MemoryRouter } from "react-router-dom"
+import { MemoryRouter } from "react-router"
 import { tiltfileKeyContext } from "./BrowserStorage"
 import HeaderBar, { HeaderBarPage } from "./HeaderBar"
 import { ResourceListOptionsProvider } from "./ResourceListOptionsContext"
@@ -23,10 +23,7 @@ describe("HeaderBar", () => {
       }
 
       render(
-        <MemoryRouter
-          initialEntries={["/"]}
-          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-        >
+        <MemoryRouter initialEntries={["/"]}>
           <tiltfileKeyContext.Provider value="test">
             <ResourceListOptionsProvider>
               <SnapshotActionTestProvider value={snapshotAction}>
@@ -93,10 +90,7 @@ describe("HeaderBar", () => {
       localStorage.clear()
       openModal.mockReset()
       render(
-        <MemoryRouter
-          initialEntries={["/"]}
-          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-        >
+        <MemoryRouter initialEntries={["/"]}>
           <ThemeProvider>
             <tiltfileKeyContext.Provider value="test">
               <ResourceListOptionsProvider>

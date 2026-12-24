@@ -1,8 +1,7 @@
 import { act, render } from "@testing-library/react"
 import { createRef } from "react"
 import ReactModal from "react-modal"
-import { useNavigate, useLocation } from "react-router-dom"
-import { MemoryRouter } from "react-router"
+import { MemoryRouter, useLocation, useNavigate } from "react-router"
 import HUD, { mergeAppUpdate } from "./HUD"
 import LogStore from "./LogStore"
 import { SocketBarRoot } from "./SocketBar"
@@ -46,10 +45,7 @@ function renderHUD() {
     )
   }
   const { container } = render(
-    <MemoryRouter
-      initialEntries={["/"]}
-      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-    >
+    <MemoryRouter initialEntries={["/"]}>
       <InjectHUD />
     </MemoryRouter>
   )

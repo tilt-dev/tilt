@@ -1,9 +1,11 @@
 package analytics
 
 import (
-	"fmt"
 	"os"
 )
+
+// The URL that analytics are reported to. If unset, Tilt doesn't send analytics.
+const URLEnvVar = "TILT_ANALYTICS_URL"
 
 var disableAnalyticsEnvVars = []string{
 	// Tilt-only analytics disabling
@@ -16,13 +18,16 @@ var disableAnalyticsEnvVars = []string{
 	"CI",
 }
 
-// If analytics is disabled, return a string representing a human-readable reason.
-func IsAnalyticsDisabledFromEnv() (bool, string) {
+// Analytics are disabled unless the environment has an analytics URL
+// and none of the disabling variables.
+func IsAnalyticsDisabledFromEnv() bool {
+	if os.Getenv(URLEnvVar) == "" {
+		return true
+	}
 	for _, key := range disableAnalyticsEnvVars {
-		val := os.Getenv(key)
-		if val != "" {
-			return true, fmt.Sprintf("Environment variable %s=%s", key, val)
+		if os.Getenv(key) != "" {
+			return true
 		}
 	}
-	return false, ""
+	return false
 }

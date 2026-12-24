@@ -280,7 +280,9 @@ func TestLogReconnection(t *testing.T) {
 		f.AssertLogStartTime(startTime)
 
 		synctest.Wait()
-		f.clock.Advance(20 * time.Second)
+
+		// Stay under podLogHealthCheck, so that the stream does not reconnect yet.
+		f.clock.Advance(10 * time.Second)
 		lastRead := f.clock.Now()
 		_, _ = writer.Write([]byte("hello world2!"))
 		f.AssertOutputContains("hello world2!")

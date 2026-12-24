@@ -21,8 +21,6 @@ import (
 	"github.com/tilt-dev/tilt/pkg/logger"
 	"github.com/tilt-dev/tilt/pkg/model"
 
-	"github.com/akutz/memconn"
-
 	"github.com/tilt-dev/tilt/pkg/apis/core/v1alpha1"
 	"github.com/tilt-dev/tilt/pkg/openapi"
 )
@@ -57,10 +55,6 @@ type DynamicInterface = dynamic.Interface
 
 func ProvideDefaultConnProvider() apiserver.ConnProvider {
 	return nil
-}
-
-func ProvideMemConn() apiserver.ConnProvider {
-	return apiserver.NetworkConnProvider(&memconn.Provider{}, "memu")
 }
 
 func ProvideKeyCert(apiServerName model.APIServerName, host model.WebHost, port model.WebPort, base xdg.Base) (options.GeneratableKeyCert, error) {

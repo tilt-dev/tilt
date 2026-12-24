@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   RenderOptions,
@@ -10,7 +11,7 @@ import userEvent from "@testing-library/user-event"
 import fetchMock from "fetch-mock"
 import { SnackbarProvider } from "notistack"
 import React from "react"
-import { MemoryRouter, useLocation } from "react-router-dom"
+import { MemoryRouter, useLocation } from "react-router"
 import Features, { FeaturesTestProvider, Flag } from "./feature"
 import LogStore, { LogStoreProvider } from "./LogStore"
 import OverviewTablePane, { snapWhileDragging } from "./OverviewTablePane"
@@ -32,6 +33,7 @@ import {
 import { appendLinesForManifestAndSpan, Line } from "./testlogs"
 import { CONDENSED_SNAP_WIDTHS } from "./OverviewTableColumns"
 import { LogLevel, UIResource, UpdateStatus } from "./types"
+import { TRANSITION_DURATION_MS } from "./viewTransition"
 
 function CurrentPath() {
   const location = useLocation()
@@ -57,10 +59,7 @@ function customRender(
 
   return render(<OverviewTablePane view={view} isSocketConnected={true} />, {
     wrapper: ({ children }) => (
-      <MemoryRouter
-        initialEntries={[options.path ?? "/overview"]}
-        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-      >
+      <MemoryRouter initialEntries={[options.path ?? "/overview"]}>
         <FeaturesTestProvider value={features}>
           <LogStoreProvider value={options.logStore ?? new LogStore()}>
             <SnackbarProvider>
@@ -167,18 +166,28 @@ describe("details panel", () => {
     expect(screen.getByText("No resource 'does-not-exist'")).toBeInTheDocument()
   })
 
-  it("collapses and expands the resource list", async () => {
-    customRender({ view: nResourceView(3), path: "/r/_1/overview" })
+  describe("resource list", () => {
+    beforeEach(() => jest.useFakeTimers())
+    afterEach(() => jest.useRealTimers())
 
-    userEvent.click(screen.getByLabelText("Collapse resource list"))
-    // Once it has finished shrinking, only the expand button is left
-    await waitFor(() => expect(screen.getByTitle("_2")).not.toBeVisible())
+    const finishAnimation = () =>
+      act(() => {
+        jest.advanceTimersByTime(TRANSITION_DURATION_MS)
+      })
 
-    userEvent.click(screen.getByLabelText("Expand resource list"))
-    expect(screen.getByTitle("_2")).toBeVisible()
-    await waitFor(() =>
+    it("collapses and expands", () => {
+      customRender({ view: nResourceView(3), path: "/r/_1/overview" })
+
+      userEvent.click(screen.getByLabelText("Collapse resource list"))
+      // Once it has finished shrinking, only the expand button is left
+      finishAnimation()
+      expect(screen.getByTitle("_2")).not.toBeVisible()
+
+      userEvent.click(screen.getByLabelText("Expand resource list"))
+      expect(screen.getByTitle("_2")).toBeVisible()
+      finishAnimation()
       expect(screen.getByLabelText("Collapse resource list")).toBeVisible()
-    )
+    })
   })
 })
 

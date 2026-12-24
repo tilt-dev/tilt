@@ -1,6 +1,6 @@
 import Cookies from "js-cookie"
 import React, { PropsWithChildren, useContext, useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { useNavigate } from "react-router"
 import { usePathBuilder } from "./PathBuilder"
 
 export type InterfaceVersion = {

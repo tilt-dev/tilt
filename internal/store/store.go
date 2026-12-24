@@ -33,6 +33,7 @@ type Store struct {
 	subscribers *subscriberList
 	actionQueue *actionQueue
 	actionCh    chan []Action
+	loopDone    chan struct{}
 	mu          sync.Mutex
 	stateMu     sync.RWMutex
 	reduce      Reducer
@@ -49,6 +50,7 @@ func NewStore(reducer Reducer, logActions LogActionsFlag) *Store {
 		reduce:      reducer,
 		actionQueue: &actionQueue{},
 		actionCh:    make(chan []Action),
+		loopDone:    make(chan struct{}),
 		subscribers: &subscriberList{},
 		logActions:  bool(logActions),
 	}
@@ -121,20 +123,27 @@ func (s *Store) UnlockMutableState() {
 	s.stateMu.Unlock()
 }
 
+// Dispatch queues an action for the store loop.
+// Actions dispatched after the loop exits are dropped.
 func (s *Store) Dispatch(action Action) {
+	select {
+	case <-s.loopDone:
+		return
+	default:
+	}
 	s.actionQueue.add(action)
 	go s.drainActions()
-}
-
-func (s *Store) Close() {
-	close(s.actionCh)
 }
 
 func (s *Store) SetUpSubscribersForTesting(ctx context.Context) error {
 	return s.subscribers.SetUp(ctx, s)
 }
 
+// Loop processes actions until the context is done or the engine finishes.
+// Call it at most once.
 func (s *Store) Loop(ctx context.Context) error {
+	defer close(s.loopDone)
+
 	err := s.subscribers.SetUp(ctx, s)
 	if err != nil {
 		return err
@@ -245,7 +254,10 @@ func (s *Store) drainActions() {
 
 	actions := s.actionQueue.drain()
 	if len(actions) > 0 {
-		s.actionCh <- actions
+		select {
+		case s.actionCh <- actions:
+		case <-s.loopDone:
+		}
 	}
 }
 

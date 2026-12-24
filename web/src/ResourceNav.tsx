@@ -5,7 +5,7 @@ import React, {
   useMemo,
   useState,
 } from "react"
-import { matchPath, useNavigate, useLocation } from "react-router-dom"
+import { matchPath, useNavigate, useLocation } from "react-router"
 import { usePathBuilder } from "./PathBuilder"
 import { ResourceName } from "./types"
 

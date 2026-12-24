@@ -1,5 +1,5 @@
 import React, { Component } from "react"
-import { useNavigate, useLocation } from "react-router-dom"
+import { useNavigate, useLocation } from "react-router"
 import styled, { keyframes } from "styled-components"
 import { FilterSet, filterSetsEqual } from "./logfilters"
 import "./LogLine.scss"

@@ -64,10 +64,7 @@ function customRender(
     />,
     {
       wrapper: ({ children }) => (
-        <MemoryRouter
-          initialEntries={["/"]}
-          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-        >
+        <MemoryRouter initialEntries={["/"]}>
           <SnackbarProvider>{children}</SnackbarProvider>
         </MemoryRouter>
       ),

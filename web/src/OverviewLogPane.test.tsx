@@ -27,10 +27,7 @@ import { appendLines } from "./testlogs"
 function customRender(component: JSX.Element, options?: RenderOptions) {
   return render(component, {
     wrapper: ({ children }) => (
-      <MemoryRouter
-        initialEntries={["/"]}
-        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-      >
+      <MemoryRouter initialEntries={["/"]}>
         <SyncRafProvider>{children}</SyncRafProvider>
       </MemoryRouter>
     ),
@@ -191,10 +188,7 @@ describe("OverviewLogPane", () => {
 
       const logRef = createRef<OverviewLogComponent>()
       const rendered = render(
-        <MemoryRouter
-          initialEntries={["/"]}
-          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-        >
+        <MemoryRouter initialEntries={["/"]}>
           <RafProvider value={fakeRaf}>
             <ManyLines count={initLineCount} innerRef={logRef} />
           </RafProvider>

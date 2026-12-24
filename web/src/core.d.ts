@@ -4224,6 +4224,7 @@ export interface UISessionStatus {
   /**
    * NeedsAnalyticsNudge reports whether the UI hasn't opted in or out
    * of analytics, and the UI should nudge them to do so.
+   * deprecated: no longer populated
    * +optional
    */
   needsAnalyticsNudge?: boolean

@@ -13,7 +13,6 @@ import (
 )
 
 const tiltAppName = "tilt"
-const analyticsURLEnvVar = "TILT_ANALYTICS_URL"
 
 // Testing analytics locally:
 // (after `npm install http-echo-server -g`)
@@ -27,10 +26,6 @@ var _ tiltanalytics.AnalyticsOpter = analyticsOpter{}
 
 func (ao analyticsOpter) ReadUserOpt() (analytics.Opt, error) {
 	return analytics.OptStatus()
-}
-
-func (ao analyticsOpter) SetUserOpt(opt analytics.Opt) error {
-	return analytics.SetOpt(opt)
 }
 
 type analyticsLogger struct {
@@ -51,11 +46,8 @@ func newAnalytics(l logger.Logger, cmdName model.TiltSubcommand, tiltBuild model
 	options = append(options,
 		analytics.WithGlobalTags(globalTags(cmdName, tiltBuild, gitRemote)),
 		analytics.WithEnabled(true),
-		analytics.WithLogger(analyticsLogger{logger: l}))
-	analyticsURL := os.Getenv(analyticsURLEnvVar)
-	if analyticsURL != "" {
-		options = append(options, analytics.WithReportURL(analyticsURL))
-	}
+		analytics.WithLogger(analyticsLogger{logger: l}),
+		analytics.WithReportURL(os.Getenv(tiltanalytics.URLEnvVar)))
 	backingAnalytics, err := analytics.NewRemoteAnalytics(tiltAppName, options...)
 	if err != nil {
 		return nil, err

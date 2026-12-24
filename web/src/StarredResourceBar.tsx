@@ -1,5 +1,5 @@
 import React from "react"
-import { useNavigate } from "react-router-dom"
+import { useNavigate } from "react-router"
 import styled from "styled-components"
 import { ReactComponent as DisabledSvg } from "./assets/svg/not-allowed.svg"
 import { ReactComponent as StarSvg } from "./assets/svg/star.svg"

@@ -1235,14 +1235,14 @@ def docker_prune_settings(disable: bool=False, max_age_mins: int=360,
 def analytics_settings(enable: bool) -> None:
   """Overrides Tilt telemetry.
 
-  By default, Tilt does not send telemetry. After you successfully run a Tiltfile,
-  the Tilt web UI will nudge you to opt in or opt out of telemetry.
+  Tilt only sends telemetry if the ``TILT_ANALYTICS_URL`` environment variable is
+  set to the address of a telemetry server.
 
-  The Tiltfile can override these telemetry settings, for teams
-  that always want telemetry enabled or disabled.
+  When it is set, the Tiltfile can override each user's telemetry opt-in or opt-out,
+  for teams that always want telemetry enabled or disabled.
 
   Args:
-    enable: if true, telemetry will be turned on. If false, telemetry will be turned off.
+    enable: if true, telemetry will be turned on when ``TILT_ANALYTICS_URL`` is set. If false, telemetry will be turned off.
   """
   pass
 

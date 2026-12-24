@@ -17,12 +17,12 @@ import (
 	"github.com/spf13/afero"
 	"go.opentelemetry.io/otel/sdk/trace"
 	version2 "k8s.io/apimachinery/pkg/version"
-	client2 "sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/cache/cacheapi"
 
 	"github.com/tilt-dev/clusterid"
 	"github.com/tilt-dev/tilt/internal/analytics"
 	"github.com/tilt-dev/tilt/internal/build"
-	client3 "github.com/tilt-dev/tilt/internal/cli/client"
+	client2 "github.com/tilt-dev/tilt/internal/cli/client"
 	"github.com/tilt-dev/tilt/internal/cloud"
 	"github.com/tilt-dev/tilt/internal/cloud/cloudurl"
 	"github.com/tilt-dev/tilt/internal/containerupdate"
@@ -403,8 +403,8 @@ func wireCmdUp(ctx context.Context, analytics3 *analytics.TiltAnalytics, cmdTags
 	dockerComposeBuildAndDeployer := buildcontrol.NewDockerComposeBuildAndDeployer(dockerimageReconciler, cmdimageReconciler, imageBuilder, dockercomposeserviceReconciler, buildClock, deferredClient)
 	localTargetBuildAndDeployer := buildcontrol.NewLocalTargetBuildAndDeployer(buildClock, deferredClient, cmdController)
 	buildOrder := engine.DefaultBuildOrder(imageBuildAndDeployer, dockerComposeBuildAndDeployer, localTargetBuildAndDeployer, updateMode)
-	spanCollector := tracer.NewSpanCollector(ctx)
-	traceTracer := tracer.InitOpenTelemetry(spanCollector)
+	spanCollector := tracer.NewSpanCollector()
+	traceTracer := tracer.InitOpenTelemetry(ctx, spanCollector)
 	compositeBuildAndDeployer := engine.NewCompositeBuildAndDeployer(buildOrder, traceTracer)
 	buildController := engine.NewBuildController(compositeBuildAndDeployer)
 	configsController := configs.NewConfigsController(deferredClient)
@@ -641,8 +641,8 @@ func wireCmdCI(ctx context.Context, analytics3 *analytics.TiltAnalytics, subcomm
 	dockerComposeBuildAndDeployer := buildcontrol.NewDockerComposeBuildAndDeployer(dockerimageReconciler, cmdimageReconciler, imageBuilder, dockercomposeserviceReconciler, buildClock, deferredClient)
 	localTargetBuildAndDeployer := buildcontrol.NewLocalTargetBuildAndDeployer(buildClock, deferredClient, cmdController)
 	buildOrder := engine.DefaultBuildOrder(imageBuildAndDeployer, dockerComposeBuildAndDeployer, localTargetBuildAndDeployer, updateMode)
-	spanCollector := tracer.NewSpanCollector(ctx)
-	traceTracer := tracer.InitOpenTelemetry(spanCollector)
+	spanCollector := tracer.NewSpanCollector()
+	traceTracer := tracer.InitOpenTelemetry(ctx, spanCollector)
 	compositeBuildAndDeployer := engine.NewCompositeBuildAndDeployer(buildOrder, traceTracer)
 	buildController := engine.NewBuildController(compositeBuildAndDeployer)
 	configsController := configs.NewConfigsController(deferredClient)
@@ -690,7 +690,7 @@ var (
 	_wireCmdTagsValue         = analytics2.CmdTags(map[string]string{})
 )
 
-func wireCmdUpdog(ctx context.Context, analytics3 *analytics.TiltAnalytics, cmdTags analytics2.CmdTags, subcommand model.TiltSubcommand, objects []client2.Object) (CmdUpdogDeps, func(), error) {
+func wireCmdUpdog(ctx context.Context, analytics3 *analytics.TiltAnalytics, cmdTags analytics2.CmdTags, subcommand model.TiltSubcommand, objects []cacheapi.Object) (CmdUpdogDeps, func(), error) {
 	reducer := _wireReducerValue
 	storeLogActionsFlag := provideLogActions()
 	storeStore := store.NewStore(reducer, storeLogActionsFlag)
@@ -1158,7 +1158,7 @@ func wireAnalytics(l logger.Logger, cmdName model.TiltSubcommand) (*analytics.Ti
 	return tiltAnalytics, nil
 }
 
-func wireClientGetter(ctx context.Context) (*client3.Getter, error) {
+func wireClientGetter(ctx context.Context) (*client2.Getter, error) {
 	tiltDevDir, err := dirs.UseTiltDevDir()
 	if err != nil {
 		return nil, err
@@ -1166,11 +1166,11 @@ func wireClientGetter(ctx context.Context) (*client3.Getter, error) {
 	webPort := provideWebPort()
 	apiServerName := model.ProvideAPIServerName(webPort)
 	configAccess := server.ProvideConfigAccess(tiltDevDir)
-	tiltClientConfig, err := client3.ProvideClientConfig(apiServerName, configAccess)
+	tiltClientConfig, err := client2.ProvideClientConfig(apiServerName, configAccess)
 	if err != nil {
 		return nil, err
 	}
-	getter := client3.NewGetter(tiltDevDir, tiltClientConfig)
+	getter := client2.NewGetter(tiltDevDir, tiltClientConfig)
 	return getter, nil
 }
 
@@ -1217,7 +1217,7 @@ var BaseWireSet = wire.NewSet(
 )
 
 var CLIClientWireSet = wire.NewSet(
-	BaseWireSet, client3.WireSet,
+	BaseWireSet, client2.WireSet,
 )
 
 var UpWireSet = wire.NewSet(

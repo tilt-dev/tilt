@@ -6,8 +6,7 @@ import {
   within,
 } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { MemoryRouter } from "react-router"
-import { useLocation } from "react-router-dom"
+import { MemoryRouter, useLocation } from "react-router"
 import { SnackbarProvider } from "notistack"
 import React from "react"
 import { ButtonSet } from "./ApiButton"
@@ -44,10 +43,7 @@ function customRender(
 ) {
   return render(component, {
     wrapper: ({ children }) => (
-      <MemoryRouter
-        initialEntries={wrapperProps.initialEntries || ["/"]}
-        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-      >
+      <MemoryRouter initialEntries={wrapperProps.initialEntries || ["/"]}>
         <SnackbarProvider>{children}</SnackbarProvider>
         <LocationCapture />
       </MemoryRouter>

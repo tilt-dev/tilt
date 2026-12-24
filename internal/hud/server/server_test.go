@@ -79,48 +79,6 @@ func TestHandleAnalyticsErrorsIfNotIncr(t *testing.T) {
 	require.Contains(t, respBody, "only incr verbs are supported")
 }
 
-func TestHandleAnalyticsOptIn(t *testing.T) {
-	f := newTestFixture(t)
-
-	err := f.ta.SetUserOpt(analytics.OptDefault)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	payload := `{"opt": "opt-in"}`
-	status, _ := f.makeReq("/api/analytics", f.serv.HandleAnalyticsOpt, http.MethodPost, payload)
-
-	require.Equal(t, http.StatusOK, status, "handler returned wrong status code")
-
-	action := store.WaitForAction(t, reflect.TypeOf(store.AnalyticsUserOptAction{}), f.getActions)
-	assert.Equal(t, store.AnalyticsUserOptAction{Opt: analytics.OptIn}, action)
-
-	f.a.Flush(time.Millisecond)
-
-	assert.Equal(t, []analytics.CountEvent{{
-		Name: "analytics.opt.in",
-		N:    1,
-	}}, f.a.Counts)
-}
-
-func TestHandleAnalyticsOptNonPost(t *testing.T) {
-	f := newTestFixture(t)
-	status, respBody := f.makeReq("/api/analytics", f.serv.HandleAnalyticsOpt, http.MethodGet, "")
-
-	require.Equal(t, http.StatusBadRequest, status, "handler returned wrong status code")
-	require.Contains(t, respBody, "must be POST request")
-}
-
-func TestHandleAnalyticsOptMalformedPayload(t *testing.T) {
-	f := newTestFixture(t)
-
-	payload := `{"opt":`
-	status, respBody := f.makeReq("/api/analytics", f.serv.HandleAnalyticsOpt, http.MethodPost, payload)
-
-	require.Equal(t, http.StatusBadRequest, status, "handler returned wrong status code")
-	require.Contains(t, respBody, "error parsing JSON")
-}
-
 func TestHandleTriggerNoManifestWithName(t *testing.T) {
 	f := newTestFixture(t)
 
@@ -318,7 +276,6 @@ type serverFixture struct {
 	ctx          context.Context
 	serv         *server.HeadsUpServer
 	a            *analytics.MemoryAnalytics
-	ta           *tiltanalytics.TiltAnalytics
 	st           *store.Store
 	ctrlClient   ctrlclient.Client
 	getActions   func() []store.Action
@@ -352,7 +309,6 @@ func newTestFixture(t *testing.T) *serverFixture {
 		ctx:          ctx,
 		serv:         serv,
 		a:            a,
-		ta:           ta,
 		st:           st,
 		ctrlClient:   ctrlClient,
 		getActions:   getActions,

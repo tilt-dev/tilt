@@ -27,7 +27,7 @@ import React, {
   useState,
 } from "react"
 import { convertFromNode, convertFromString } from "react-from-dom"
-import { Link } from "react-router-dom"
+import { Link } from "react-router"
 import styled from "styled-components"
 import { annotations } from "./annotations"
 import { ReactComponent as CloseSvg } from "./assets/svg/close.svg"

@@ -210,6 +210,7 @@ func (c *FakeClient) ContainerLogs(ctx context.Context, containerID string, opti
 	output := c.ContainerLogChans[containerID]
 	reader, writer := io.Pipe()
 	go func() {
+		defer func() { _ = writer.Close() }()
 		if ctx.Err() != nil {
 			return
 		}
