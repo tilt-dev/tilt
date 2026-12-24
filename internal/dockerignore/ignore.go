@@ -90,10 +90,17 @@ func (i dockerPathMatcher) MatchesEntireDir(f string) (bool, error) {
 				continue
 			}
 
+			if !utf8.ValidString(patternString) {
+				ambiguousNegation = true
+			}
 			if first := strings.IndexAny(patternString, otherPatternChars); first != -1 &&
 				ospath.IsChild(filepath.Dir(patternString[:first]), f) {
 				ambiguousNegation = true
 			}
+		}
+		// The matcher reads invalid UTF-8 as U+FFFD, so the prefix checks can't rule out such a path.
+		if !utf8.ValidString(f) {
+			ambiguousNegation = true
 		}
 		// Refine directories already kept by a star prefix only when every negation rules them out.
 		return !matchedGlobPrefix || !ambiguousNegation, nil
