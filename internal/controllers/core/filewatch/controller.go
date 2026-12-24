@@ -260,8 +260,10 @@ func (c *Controller) dispatchFileChangesLoop(ctx context.Context, w *watcher) {
 			// create a checksum of all inputs, and rescan everything
 			// to see if the checksum changed and we need to rebuild.
 			//
-			// Tilt currently does not do this -- we report the error to the user
-			// and let them decide whether to trigger a rebuild.
+			// Tilt currently does not do this. On MacOS, the watcher sends any
+			// changed files it can find, but it can't find deleted files, or the
+			// files in a moved directory. So we always report the error to the
+			// user and let them decide whether to trigger a rebuild.
 			if watch.IsWindowsShortReadError(err) {
 				w.recordError(fmt.Errorf("Windows I/O overflow.\n"+
 					"You may be able to fix this by setting the env var %s.\n"+
