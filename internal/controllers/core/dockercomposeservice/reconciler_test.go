@@ -191,6 +191,52 @@ func TestContainerEvent(t *testing.T) {
 		s.ManifestTargets["fe"].State.DCRuntimeState().ContainerState.Status)
 }
 
+func TestContainerEventIgnoredDuringApply(t *testing.T) {
+	f := newFixture(t)
+	nn := types.NamespacedName{Name: "fe"}
+	obj := v1alpha1.DockerComposeService{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "fe",
+			Annotations: map[string]string{
+				v1alpha1.AnnotationManifest: "fe",
+			},
+		},
+		Spec: v1alpha1.DockerComposeServiceSpec{
+			Service: "fe",
+			Project: v1alpha1.DockerComposeProject{
+				YAML: "fake-yaml",
+			},
+		},
+	}
+	f.Create(&obj)
+
+	status := f.r.ForceApply(f.Context(), nn, obj.Spec, nil, false)
+	assert.Equal(t, true, status.ContainerState.Running)
+
+	// docker compose up stops the old container while it replaces it
+	event := dockercompose.Event{Type: dockercompose.TypeContainer, ID: "old-container-id", Service: "fe"}
+	stopped := typescontainer.InspectResponse{State: &typescontainer.State{
+		Status:     "exited",
+		ExitCode:   143,
+		StartedAt:  "2021-09-08T19:58:01.483005100Z",
+		FinishedAt: "2021-09-08T19:58:02.483005100Z",
+	}}
+
+	f.r.setApplying(nn, true)
+	f.r.recordContainerEvent(f.Context(), event, stopped)
+	f.MustReconcile(nn)
+	f.MustGet(nn, &obj)
+	assert.Equal(t, "fake-cid", obj.Status.ContainerID)
+	assert.Equal(t, true, obj.Status.ContainerState.Running)
+
+	f.r.setApplying(nn, false)
+	f.r.recordContainerEvent(f.Context(), event, stopped)
+	f.MustReconcile(nn)
+	f.MustGet(nn, &obj)
+	assert.Equal(t, "old-container-id", obj.Status.ContainerID)
+	assert.Equal(t, int32(143), obj.Status.ContainerState.ExitCode)
+}
+
 func TestContainerUnhealthy(t *testing.T) {
 	f := newFixture(t)
 	nn := types.NamespacedName{Name: "fe"}

@@ -123,6 +123,12 @@ func (r *Reconciler) recordContainerEvent(ctx context.Context, evt dockercompose
 		return
 	}
 
+	// While `docker compose up` runs, it may stop and replace the service's container,
+	// so events can come from the old container. The apply records the new container's state when it finishes.
+	if result.Applying {
+		return
+	}
+
 	if apicmp.DeepEqual(state, result.Status.ContainerState) {
 		return
 	}

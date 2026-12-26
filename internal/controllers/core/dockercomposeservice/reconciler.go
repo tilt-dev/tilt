@@ -405,6 +405,9 @@ func (r *Reconciler) forceApplyHelper(
 	dcManagedBuild bool,
 ) v1alpha1.DockerComposeServiceStatus {
 	startTime := apis.NowMicro()
+	r.setApplying(nn, true)
+	defer r.setApplying(nn, false)
+
 	stdout := logger.Get(ctx).Writer(logger.InfoLvl)
 	stderr := logger.Get(ctx).Writer(logger.InfoLvl)
 	err := r.dcc.Up(ctx, spec, dcManagedBuild, stdout, stderr)
@@ -443,6 +446,12 @@ func (r *Reconciler) forceApplyHelper(
 	status.LastApplyStartTime = startTime
 	status.LastApplyFinishTime = apis.NowMicro()
 	return r.recordApplyStatus(nn, spec, imageMaps, status)
+}
+
+func (r *Reconciler) setApplying(nn types.NamespacedName, applying bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.ensureResultExists(nn).Applying = applying
 }
 
 // Update the status on the apiserver if necessary.
@@ -510,6 +519,9 @@ type Result struct {
 	ImageMapSpecs    []v1alpha1.ImageMapSpec
 	ImageMapStatuses []v1alpha1.ImageMapStatus
 	ProjectHash      string
+
+	// True while `docker compose up` runs for this service.
+	Applying bool
 
 	Status v1alpha1.DockerComposeServiceStatus
 }
