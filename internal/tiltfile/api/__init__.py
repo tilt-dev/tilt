@@ -1151,7 +1151,8 @@ def local_resource(name: str,
                    serve_env: Dict[str, str] = {},
                    readiness_probe: Probe = None,
                    dir: str = "",
-                   serve_dir: str = "") -> None:
+                   serve_dir: str = "",
+                   command_bat: Union[str, List[str]] = "") -> None:
   """Configures one or more commands to run on the *host* machine (not in a remote cluster).
 
   By default, Tilt performs an update on local resources on ``tilt up`` and whenever any of their ``deps`` change.
@@ -1194,6 +1195,7 @@ def local_resource(name: str,
     readiness_probe: Optional readiness probe to use for determining ``serve_cmd`` health state. Fore more info, see the :meth:`probe` function.
     dir: Working directory for ``cmd``. Defaults to the Tiltfile directory.
     serve_dir: Working directory for ``serve_cmd``. Defaults to the Tiltfile directory.
+    command_bat: Alias for ``cmd_bat``, consistent with :meth:`local`. Specify only one of them.
   """
   pass
 
