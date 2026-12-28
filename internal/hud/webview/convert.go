@@ -416,6 +416,13 @@ func populateResourceInfoView(mt *store.ManifestTarget, r *v1alpha1.UIResource) 
 	if mt.Manifest.IsLocal() {
 		lState := mt.State.LocalRuntimeState()
 		r.Status.LocalResourceInfo = &v1alpha1.UIResourceLocal{PID: int64(lState.PID)}
+
+		// A failed probe after startup is unhealthy in the UI. Keep the
+		// engine's pending state so CI can still wait for recovery.
+		if r.Status.RuntimeStatus == v1alpha1.RuntimeStatusPending &&
+			!lState.StartTime.IsZero() && lState.LastReadyOrSucceededTime.After(lState.StartTime) {
+			r.Status.RuntimeStatus = v1alpha1.RuntimeStatusError
+		}
 	}
 	if mt.Manifest.IsDC() {
 		r.Status.ComposeResourceInfo = &v1alpha1.UIResourceCompose{

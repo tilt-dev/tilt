@@ -588,3 +588,33 @@ func upToDateCondition(rs v1alpha1.UIResourceStatus) *v1alpha1.UIResourceConditi
 	}
 	return nil
 }
+
+func TestLocalReadinessLoss(t *testing.T) {
+	lt := model.NewLocalTarget("server", model.Cmd{}, model.Cmd{Argv: []string{"serve"}}, nil).
+		WithReadinessProbe(&v1alpha1.Probe{})
+	m := model.Manifest{Name: "server"}.WithDeployTarget(lt)
+	state := newState([]model.Manifest{m})
+	mt := state.ManifestTargets[m.Name]
+	now := time.Now()
+	mt.State.BuildHistory = []model.BuildRecord{{StartTime: now.Add(-time.Minute), FinishTime: now}}
+	lrs := store.LocalRuntimeState{Status: v1alpha1.RuntimeStatusPending, StartTime: now, PID: 42}
+	check := func(want v1alpha1.RuntimeStatus) {
+		t.Helper()
+		mt.State.RuntimeState = lrs
+		res := completeProtoView(t, *state).UiResources[1]
+		assert.Equal(t, want, res.Status.RuntimeStatus)
+		assert.Equal(t, lrs.Status, mt.RuntimeStatus())
+	}
+	check(v1alpha1.RuntimeStatusPending)
+	lrs.Status = v1alpha1.RuntimeStatusOK
+	lrs.Ready = true
+	lrs.LastReadyOrSucceededTime = now.Add(time.Second)
+	check(v1alpha1.RuntimeStatusOK)
+	lrs.Ready = false
+	lrs.Status = v1alpha1.RuntimeStatusPending
+	check(v1alpha1.RuntimeStatusError)
+
+	// A replacement process has its own startup period.
+	lrs.StartTime = now.Add(2 * time.Second)
+	check(v1alpha1.RuntimeStatusPending)
+}
