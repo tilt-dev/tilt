@@ -2,6 +2,9 @@ package cloud
 
 import (
 	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -9,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	"github.com/tilt-dev/tilt/internal/controllers/fake"
 	"github.com/tilt-dev/tilt/internal/hud/webview"
 	"github.com/tilt-dev/tilt/internal/store"
 	"github.com/tilt-dev/tilt/internal/store/tiltfiles"
@@ -17,6 +21,28 @@ import (
 	"github.com/tilt-dev/tilt/pkg/model"
 	proto_webview "github.com/tilt-dev/tilt/pkg/webview"
 )
+
+func TestWriteSnapshotFile(t *testing.T) {
+	ctx := testutils.LoggerCtx()
+	s := NewSnapshotter(store.NewTestingStore(), fake.NewFakeTiltClient())
+
+	t.Run("creates missing parents", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "artifacts", "tilt", "snapshot.json")
+		s.WriteSnapshot(ctx, path)
+		data, err := os.ReadFile(path)
+		require.NoError(t, err)
+		assert.True(t, json.Valid(data))
+	})
+
+	t.Run("replaces a longer snapshot", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "snapshot.json")
+		require.NoError(t, os.WriteFile(path, bytes.Repeat([]byte("x"), 8192), 0600))
+		s.WriteSnapshot(ctx, path)
+		data, err := os.ReadFile(path)
+		require.NoError(t, err)
+		assert.True(t, json.Valid(data))
+	})
+}
 
 func TestWriteSnapshotTo(t *testing.T) {
 	ctx, _, _ := testutils.CtxAndAnalyticsForTest()
