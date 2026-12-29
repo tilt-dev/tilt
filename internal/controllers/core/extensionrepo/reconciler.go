@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gofrs/flock"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -25,7 +26,10 @@ import (
 	"github.com/tilt-dev/tilt/pkg/logger"
 )
 
-const tiltModulesRelDir = "tilt_modules"
+const (
+	tiltModulesRelDir   = "tilt_modules"
+	cacheLockRetryDelay = 100 * time.Millisecond
+)
 
 type Downloader interface {
 	DestinationPath(pkg string) string
@@ -38,6 +42,7 @@ type Reconciler struct {
 	ctrlClient ctrlclient.Client
 	st         store.RStore
 	dlr        Downloader
+	cacheLock  string
 	mu         sync.Mutex
 
 	repoStates map[types.NamespacedName]*repoState
@@ -59,6 +64,7 @@ func NewReconciler(ctrlClient ctrlclient.Client, st store.RStore, base xdg.Base)
 		ctrlClient: ctrlClient,
 		st:         st,
 		dlr:        get.NewDownloader(dlrPath),
+		cacheLock:  dlrPath + ".lock",
 		repoStates: make(map[types.NamespacedName]*repoState),
 	}, nil
 }
@@ -135,7 +141,9 @@ func (r *Reconciler) apply(ctx context.Context, nn types.NamespacedName, repo *v
 		// A "real" implementation would use the on-disk repos as the source of
 		// truth, and garbage collect ones with no remaining refs.
 		if state != nil && state.lastSuccessfulDestPath != "" {
-			err := os.RemoveAll(state.lastSuccessfulDestPath)
+			err := r.withCacheLock(ctx, func() error {
+				return os.RemoveAll(state.lastSuccessfulDestPath)
+			})
 			if err != nil && !os.IsNotExist(err) {
 				return ctrl.Result{}, nil, err
 			}
@@ -163,10 +171,40 @@ func (r *Reconciler) apply(ctx context.Context, nn types.NamespacedName, repo *v
 		if err != nil {
 			state.status = v1alpha1.ExtensionRepoStatus{Error: fmt.Sprintf("invalid: %v", err)}
 		} else {
-			result = r.reconcileDownloaderRepo(ctx, state, importPath)
+			// This instance already fetched the checkout and does not need to
+			// modify the cache. A missing checkout is rechecked under the lock.
+			if state.lastSuccessfulDestPath != "" {
+				if _, err := os.Stat(state.lastSuccessfulDestPath); err == nil {
+					return ctrl.Result{}, state, nil
+				}
+			}
+
+			err = r.withCacheLock(ctx, func() error {
+				result = r.reconcileDownloaderRepo(ctx, state, importPath)
+				return nil
+			})
+			if err != nil {
+				return ctrl.Result{}, nil, err
+			}
 		}
 	}
 	return result, state, nil
+}
+
+func (r *Reconciler) withCacheLock(ctx context.Context, action func() error) error {
+	// Different Tilt processes can share this cache, and several import paths
+	// can resolve to the same checkout. Keep the lock file beside the cache so
+	// checkout cleanup cannot remove it while another process is waiting.
+	lock := flock.New(r.cacheLock)
+	defer func() { _ = lock.Close() }()
+	locked, err := lock.TryLockContext(ctx, cacheLockRetryDelay)
+	if err != nil {
+		return fmt.Errorf("locking extension repo cache: %w", err)
+	}
+	if !locked {
+		return fmt.Errorf("could not lock extension repo cache at %s", r.cacheLock)
+	}
+	return action()
 }
 
 // Reconcile a repo that lives on disk, and shouldn't otherwise be modified.
