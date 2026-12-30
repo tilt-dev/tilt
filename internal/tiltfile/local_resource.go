@@ -39,7 +39,7 @@ type localResource struct {
 
 func (s *tiltfileState) localResource(thread *starlark.Thread, fn *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
 	var name value.Name
-	var updateCmdVal, updateCmdBatVal, serveCmdVal, serveCmdBatVal starlark.Value
+	var updateCmdVal, updateCmdBatVal, commandBatAlias, serveCmdVal, serveCmdBatVal starlark.Value
 	var updateEnv, serveEnv value.StringStringMap
 	var triggerMode triggerMode
 	var readinessProbe probe.Probe
@@ -78,8 +78,16 @@ func (s *tiltfileState) localResource(thread *starlark.Thread, fn *starlark.Buil
 		"readiness_probe?", &readinessProbe,
 		"dir?", &updateCmdDirVal,
 		"serve_dir?", &serveCmdDirVal,
+		"command_bat?", &commandBatAlias,
 	); err != nil {
 		return nil, err
+	}
+
+	if commandBatAlias != nil {
+		if updateCmdBatVal != nil {
+			return nil, fmt.Errorf("Cannot specify both cmd_bat and command_bat keyword arguments")
+		}
+		updateCmdBatVal = commandBatAlias
 	}
 
 	resourceDeps, err := value.SequenceToStringSlice(resourceDepsVal)
