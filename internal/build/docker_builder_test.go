@@ -2,20 +2,115 @@ package build
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
+	"io/fs"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	typesimage "github.com/moby/moby/api/types/image"
+	"github.com/moby/patternmatcher"
 	"github.com/opencontainers/go-digest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/tilt-dev/tilt/internal/container"
 	"github.com/tilt-dev/tilt/internal/docker"
+	"github.com/tilt-dev/tilt/internal/ignore"
 	"github.com/tilt-dev/tilt/internal/testutils"
+	"github.com/tilt-dev/tilt/internal/testutils/tempdir"
+	"github.com/tilt-dev/tilt/pkg/apis/core/v1alpha1"
 )
+
+func TestBuildKitContextDockerignoreException(t *testing.T) {
+	f := tempdir.NewTempDirFixture(t)
+	files := []string{
+		"LICENSE",
+		"include-1.txt",
+		"include-2.txt",
+		"index.html",
+		"ignore-me/ignore-in-folder.txt",
+		"package.json",
+		"Gemfile.lock",
+		"assets.json/asset.txt",
+		"app1/package.json",
+		"packages/app1/manifest-main.json",
+		"apps/web/package.json",
+		"apps/web/src/index.ts",
+		"node_modules/@types/example/index.d.ts",
+	}
+	for _, file := range files {
+		f.WriteFile(file, "")
+	}
+
+	tests := []struct {
+		name     string
+		patterns []string
+		noStubs  bool
+	}{
+		{"issue-6393", []string{"**", "!include-*", "!index.html", "!LICENSE"}, true},
+		{"root-json", []string{"**", "!*.json"}, true},
+		{"blocklist", []string{"node_modules", "!Gemfile*"}, true},
+		{"middle-question-plus-json", []string{"**", "!*.json", "!app?/package.json"}, false},
+		{"middle-class-plus-json", []string{"**", "!*.json", "!app[12]/package.json"}, false},
+		{"middle-question-and-final-star", []string{"**", "!*.json", "!packages/app?/manifest*.json"}, false},
+		{"recursive", []string{"**", "!**/package.json"}, false},
+		{"scoped-star", []string{"**", "!apps/*/package.json"}, false},
+		{"re-excluded-directory", []string{"**", "!*.json", "assets.json"}, false},
+		{"deny-all", []string{"**"}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mobyMatcher, err := patternmatcher.New(tt.patterns)
+			require.NoError(t, err)
+			var wantFiles []string
+			for _, file := range files {
+				excluded, err := mobyMatcher.MatchesOrParentMatches(file)
+				require.NoError(t, err)
+				if !excluded {
+					wantFiles = append(wantFiles, file)
+				}
+			}
+
+			filter := ignore.CreateBuildContextFilter([]v1alpha1.IgnoreDef{
+				{BasePath: f.Path(), Patterns: tt.patterns},
+			})
+			dirs, err := toDirSource(f.Path(), t.TempDir(), filter)
+			require.NoError(t, err)
+			contextFS, ok := dirs.LookupDir("context")
+			require.True(t, ok)
+
+			var gotFiles []string
+			gotDirs := make(map[string]struct{})
+			err = contextFS.Walk(context.Background(), ".", func(path string, entry fs.DirEntry, err error) error {
+				if err != nil {
+					return err
+				}
+				if entry.IsDir() {
+					gotDirs[filepath.ToSlash(path)] = struct{}{}
+				} else {
+					gotFiles = append(gotFiles, filepath.ToSlash(path))
+				}
+				return nil
+			})
+			require.NoError(t, err)
+			require.ElementsMatch(t, wantFiles, gotFiles)
+			wantDirs := make(map[string]struct{})
+			for _, file := range wantFiles {
+				for dir := filepath.Dir(file); dir != "."; dir = filepath.Dir(dir) {
+					wantDirs[filepath.ToSlash(dir)] = struct{}{}
+				}
+			}
+			if tt.noStubs {
+				assert.Equal(t, wantDirs, gotDirs)
+			} else {
+				assert.Subset(t, gotDirs, wantDirs)
+			}
+		})
+	}
+}
 
 func TestDigestAsTag(t *testing.T) {
 	dig := digest.Digest("sha256:cc5f4c463f81c55183d8d737ba2f0d30b3e6f3670dbe2da68f0aac168e93fbb1")

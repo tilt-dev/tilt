@@ -93,6 +93,20 @@ func TestNestedException(t *testing.T) {
 	tf.AssertResultEntireDir(tf.JoinPath("a", "b", "c"), true)
 }
 
+func TestInvalidUTF8DirWithException(t *testing.T) {
+	// The matcher reads invalid UTF-8 as U+FFFD, so "!pkg/\uFFFD/keep*" re-includes this file.
+	tf := newTestFixture(t, "**", "!*.json", "!pkg/\uFFFD/keep*")
+	tf.AssertResult(tf.JoinPath("pkg", "\xfe", "keep.txt"), false)
+	tf.AssertResultEntireDir(tf.JoinPath("pkg", "\xfe"), false)
+	tf.AssertResultEntireDir(tf.JoinPath("node_modules"), true)
+}
+
+func TestInvalidUTF8PatternWithException(t *testing.T) {
+	tf := newTestFixture(t, "**", "!*.json", "!pkg/\xfe/keep*")
+	tf.AssertResult(tf.JoinPath("pkg", "\uFFFD", "keep.txt"), false)
+	tf.AssertResultEntireDir(tf.JoinPath("pkg", "\uFFFD"), false)
+}
+
 func TestOrthogonalException(t *testing.T) {
 	tf := newTestFixture(t, "a", "b", "!b/README.md")
 	tf.AssertResultEntireDir(tf.JoinPath("a"), true)

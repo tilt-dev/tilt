@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/moby/patternmatcher/ignorefile"
 
@@ -32,6 +33,11 @@ func (i dockerPathMatcher) MatchesEntireDir(f string) (bool, error) {
 
 	// We match the dir, but we might exclude files underneath it.
 	if i.matcher.Exclusions() {
+		otherPatternChars := "?["
+		if filepath.Separator != '\\' {
+			otherPatternChars += "\\"
+		}
+		var matchedGlobPrefix, ambiguousNegation bool
 		for _, pattern := range i.matcher.Patterns() {
 			if !pattern.Exclusion() {
 				continue
@@ -62,11 +68,42 @@ func (i dockerPathMatcher) MatchesEntireDir(f string) (bool, error) {
 			// arbitrary files, and the glob could match a subfile of
 			// the current directory.
 			prefix := definitePatternPrefix(patternString)
-			if prefix != patternString && ospath.IsChild(prefix, f) {
-				return false, nil
+			rel, ok := "", false
+			if prefix != patternString {
+				rel, ok = ospath.Child(prefix, f)
+			}
+			if ok {
+				matchedGlobPrefix = true
+				glob := filepath.Base(patternString)
+				if rel == "." || filepath.Dir(patternString) != prefix ||
+					strings.ContainsAny(prefix, otherPatternChars) ||
+					strings.Contains(glob, "**") || strings.ContainsAny(glob, `[]\`) {
+					return false, nil
+				}
+				first, _, _ := strings.Cut(rel, string(filepath.Separator))
+				if !utf8.ValidString(glob) || !utf8.ValidString(first) {
+					return false, nil
+				}
+				if matches, err := filepath.Match(glob, first); matches || err != nil {
+					return false, nil
+				}
+				continue
+			}
+
+			if !utf8.ValidString(patternString) {
+				ambiguousNegation = true
+			}
+			if first := strings.IndexAny(patternString, otherPatternChars); first != -1 &&
+				ospath.IsChild(filepath.Dir(patternString[:first]), f) {
+				ambiguousNegation = true
 			}
 		}
-		return true, nil
+		// The matcher reads invalid UTF-8 as U+FFFD, so the prefix checks can't rule out such a path.
+		if !utf8.ValidString(f) {
+			ambiguousNegation = true
+		}
+		// Refine directories already kept by a star prefix only when every negation rules them out.
+		return !matchedGlobPrefix || !ambiguousNegation, nil
 	}
 	return true, nil
 }
