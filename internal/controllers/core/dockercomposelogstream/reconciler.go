@@ -207,6 +207,11 @@ func (r *Reconciler) consumeLogs(watch *watch) {
 	}
 	startTime := watch.startWatchTime
 
+	spanID := dockercomposeservices.SpanIDForDCService(watch.manifestName)
+	outputCtx := store.WithStreamLogger(
+		store.WithManifestLogHandler(ctx, r.store, watch.manifestName, spanID), r.store)
+	output := logger.Get(outputCtx).Writer(logger.InfoLvl)
+
 	for {
 		readCloser, err := r.dc.ContainerLogs(ctx, watch.containerID, mobyclient.ContainerLogsOptions{
 			ShowStdout: true,
@@ -219,17 +224,12 @@ func (r *Reconciler) consumeLogs(watch *watch) {
 			return
 		}
 
-		actionWriter := &LogActionWriter{
-			store:        r.store,
-			manifestName: watch.manifestName,
-		}
-
 		reader := runtimelog.NewHardCancelReader(ctx, readCloser)
 
 		if watch.tty {
-			_, err = io.Copy(actionWriter, reader)
+			_, err = io.Copy(output, reader)
 		} else {
-			_, err = stdcopy.StdCopy(actionWriter, actionWriter, reader)
+			_, err = stdcopy.StdCopy(output, output, reader)
 		}
 		_ = readCloser.Close()
 		if err == nil || ctx.Err() != nil {

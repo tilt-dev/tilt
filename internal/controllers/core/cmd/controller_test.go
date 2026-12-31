@@ -6,7 +6,9 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jonboulle/clockwork"
@@ -958,6 +960,54 @@ func newFixture(t *testing.T) *fixture {
 		c:                 c,
 		clock:             clock,
 	}
+}
+
+// Many short runs while the store loop is stuck must not queue more than one
+// long run would.
+func TestRunsShareOneLimit(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFixture(t)
+		st := &stuckStore{Store: store.NewStore(store.EmptyReducer, false)}
+		f.c.st = st
+		f.c.clock = clockwork.NewRealClock()
+		f.c.execer = burstExecer{}
+
+		for range 20 {
+			<-f.c.runInternal(f.Context(), &Cmd{ObjectMeta: metav1.ObjectMeta{Name: "cmd"}}, triggerEvents{})
+		}
+		require.Less(t, st.queuedLogBytes.Load(), int64(1_000_000))
+
+		// Let go of everything that waits for the store.
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		_ = st.Loop(ctx)
+		time.Sleep(time.Second)
+	})
+}
+
+// A store whose loop doesn't run.
+type stuckStore struct {
+	*store.Store
+	queuedLogBytes atomic.Int64
+}
+
+func (s *stuckStore) Dispatch(action store.Action) {
+	if log, ok := action.(store.LogAction); ok {
+		s.queuedLogBytes.Add(int64(len(log.Message())))
+	}
+	s.Store.Dispatch(action)
+}
+
+// Runs a command that writes 400KB and exits.
+type burstExecer struct{}
+
+func (burstExecer) Start(_ context.Context, _ model.Cmd, w io.Writer) chan statusAndMetadata {
+	for range 400 {
+		_, _ = w.Write([]byte(strings.Repeat("x", 999) + "\n"))
+	}
+	statusCh := make(chan statusAndMetadata)
+	close(statusCh)
+	return statusCh
 }
 
 func (f *fixture) triggerFileWatch(name string) {

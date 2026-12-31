@@ -315,7 +315,7 @@ type input struct {
 func (c *Controller) ensureProc(name types.NamespacedName) *currentProcess {
 	proc, ok := c.procs[name]
 	if !ok {
-		proc = &currentProcess{}
+		proc = &currentProcess{outputLimit: store.NewStreamLimit(c.st, c.clock)}
 		c.procs[name] = proc
 	}
 	return proc
@@ -395,7 +395,8 @@ func (c *Controller) runInternal(ctx context.Context,
 		Dir:  spec.Dir,
 		Env:  env,
 	}
-	statusCh := c.execer.Start(ctx, cmdModel, logger.Get(ctx).Writer(logger.InfoLvl))
+	output := proc.outputLimit.Logger(ctx, "").Writer(logger.InfoLvl)
+	statusCh := c.execer.Start(ctx, cmdModel, output)
 	proc.doneCh = make(chan struct{})
 
 	go c.processStatuses(ctx, statusCh, proc, name, startedAt)
@@ -560,6 +561,7 @@ type currentProcess struct {
 	doneCh      chan struct{}
 	probeWorker *probe.Worker
 	isServer    bool
+	outputLimit *store.StreamLimit
 
 	lastRestartOnEventTime metav1.MicroTime
 	lastStartOnEventTime   metav1.MicroTime

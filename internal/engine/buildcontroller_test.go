@@ -1,11 +1,13 @@
 package engine
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"runtime"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -23,6 +25,7 @@ import (
 	"github.com/tilt-dev/tilt/internal/testutils/podbuilder"
 	"github.com/tilt-dev/tilt/internal/watch"
 	"github.com/tilt-dev/tilt/pkg/apis/core/v1alpha1"
+	"github.com/tilt-dev/tilt/pkg/logger"
 	"github.com/tilt-dev/tilt/pkg/model"
 )
 
@@ -1116,4 +1119,33 @@ func (f *testFixture) simpleManifestWithTriggerMode(name model.ManifestName, tm 
 	return manifestbuilder.New(f, name).WithTriggerMode(tm).
 		WithImageTarget(NewSanchoDockerBuildImageTarget(f)).
 		WithK8sYAML(SanchoYAML).Build()
+}
+
+func TestStoppingBuildDoesNotWaitForItsOutput(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		// A store whose loop doesn't run.
+		st := store.NewStore(store.EmptyReducer, false)
+		c := NewBuildController(nil)
+		ctx := logger.WithLogger(t.Context(), logger.NewTestLogger(nil))
+		out := logger.Get(c.buildContext(ctx, buildEntry{name: "a", spanID: "build:1"}, st)).Writer(logger.InfoLvl)
+		written := make(chan struct{})
+		go func() {
+			for range 1024 {
+				_, _ = out.Write([]byte(strings.Repeat("x", 999) + "\n"))
+			}
+			close(written)
+		}()
+		synctest.Wait() // it is waiting for room now
+
+		start := time.Now()
+		c.cleanupBuildContext("a")
+		<-written
+		require.Less(t, time.Since(start), time.Second)
+
+		// Let go of everything that waits for the store.
+		ctx, cancel := context.WithCancel(ctx)
+		cancel()
+		_ = st.Loop(ctx)
+		time.Sleep(time.Second)
+	})
 }

@@ -138,6 +138,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	r.store.Dispatch(liveupdates.NewLiveUpdateUpsertAction(lu))
 
 	ctx = store.MustObjectLogHandler(ctx, r.store, lu)
+	ctx = store.WithStreamLogger(ctx, r.store)
 
 	if lu.Annotations[v1alpha1.AnnotationManagedBy] != "" {
 		// A LiveUpdate can't be managed by the reconciler until all the objects

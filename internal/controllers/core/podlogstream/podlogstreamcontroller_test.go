@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -320,6 +321,91 @@ func TestLogReconnection(t *testing.T) {
 	})
 }
 
+// A stream that waits for the store loop isn't being read. If it waited for as
+// long as the health check, it would reconnect and lose or repeat lines.
+func TestStalledStoreDoesNotReconnect(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newPLMFixture(t)
+		f.store.stalled = true
+		cName := container.Name("cName")
+		pb := newPodBuilder(podID).addRunningContainer(cName, "cID")
+		f.kClient.UpsertPod(pb.toPod())
+
+		reader, writer := io.Pipe()
+		f.kClient.SetLogReaderForPodContainer(podID, cName, reader)
+		startTime := f.clock.Now()
+		f.Create(plsFromPod("server", pb, startTime))
+
+		line := []byte(strings.Repeat("x", 1023) + "\n")
+		go func() {
+			for f.ctx.Err() == nil {
+				if _, err := writer.Write(line); err != nil {
+					return
+				}
+				<-f.clock.After(time.Millisecond)
+			}
+		}()
+		for range 60_000 {
+			synctest.Wait()
+			f.clock.Advance(time.Millisecond)
+		}
+
+		f.AssertOutputContains("[Tilt is dropping output here")
+		f.AssertLogStartTime(startTime)
+		require.NoError(t, f.kClient.LastPodLogContext.Err())
+
+		f.store.release()
+		f.AssertOutputContains("[Tilt dropped ")
+		require.NoError(t, writer.Close())
+		f.cancel()
+		f.clock.Advance(time.Second)
+		synctest.Wait()
+	})
+}
+
+func TestDroppedOutputNamesItsContainer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newPLMFixture(t)
+		f.store.stalled = true
+		pb := newPodBuilder(podID).addRunningContainer("loud", "cID1").addRunningContainer("calm", "cID2")
+		f.kClient.UpsertPod(pb.toPod())
+		reader, writer := io.Pipe()
+		f.kClient.SetLogReaderForPodContainer(podID, "loud", reader)
+		f.kClient.SetLogsForPodContainer(podID, "calm", "")
+		f.Create(plsFromPod("server", pb, f.clock.Now()))
+		// The calm container's empty log ends with a newline. Let it come first.
+		synctest.Wait()
+
+		// One line that never ends, so that dropping starts and stops inside it.
+		const writes = 1024
+		go func() {
+			for range writes {
+				_, _ = writer.Write([]byte(strings.Repeat("x", 1000)))
+			}
+		}()
+		synctest.Wait()
+		f.clock.Advance(10 * time.Second)
+		synctest.Wait()
+		f.store.release()
+		synctest.Wait()
+		_, _ = writer.Write([]byte("after\n"))
+		synctest.Wait()
+
+		text := f.out.String()
+		text = text[strings.Index(text, "[loud] "):]
+		kept := strings.Count(text, "x")
+		require.Equal(t, "[loud] "+strings.Repeat("x", kept)+"\n"+
+			"[loud] [Tilt is dropping output here: it arrives faster than Tilt can process it]\n"+
+			fmt.Sprintf("[loud] [Tilt dropped %d bytes of output here, including the ends of 0 lines]\n", writes*1000-kept)+
+			"[loud] after\n", text)
+
+		require.NoError(t, writer.Close())
+		f.cancel()
+		f.clock.Advance(time.Second)
+		synctest.Wait()
+	})
+}
+
 func TestInitContainerLogs(t *testing.T) {
 	f := newPLMFixture(t)
 
@@ -519,6 +605,21 @@ type plmStore struct {
 	t testing.TB
 	*store.TestingStore
 	out *bufsync.ThreadSafeBuffer
+
+	// If stalled, everything but logs waits for release, like it would in the
+	// queue of a real store.
+	stalled bool
+	mu      sync.Mutex
+	waiting []store.Action
+}
+
+func (s *plmStore) release() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.stalled = false
+	for _, action := range s.waiting {
+		s.TestingStore.Dispatch(action)
+	}
 }
 
 func newPLMStore(t testing.TB, out *bufsync.ThreadSafeBuffer) *plmStore {
@@ -532,7 +633,14 @@ func newPLMStore(t testing.TB, out *bufsync.ThreadSafeBuffer) *plmStore {
 func (s *plmStore) Dispatch(action store.Action) {
 	event, ok := action.(store.LogAction)
 	if !ok {
-		s.t.Errorf("Expected action type LogAction. Actual: %T", action)
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.stalled {
+			s.waiting = append(s.waiting, action)
+		} else {
+			s.TestingStore.Dispatch(action)
+		}
+		return
 	}
 
 	_, err := s.out.Write(event.Message())
@@ -545,6 +653,7 @@ type plmFixture struct {
 	*fake.ControllerFixture
 	t       testing.TB
 	ctx     context.Context
+	cancel  context.CancelFunc
 	kClient *k8s.FakeK8sClient
 	plsc    *Controller
 	out     *bufsync.ThreadSafeBuffer
@@ -573,6 +682,7 @@ func newPLMFixture(t testing.TB) *plmFixture {
 		kClient:           kClient,
 		plsc:              plsc,
 		ctx:               ctx,
+		cancel:            cancel,
 		out:               out,
 		store:             st,
 		clock:             clock,

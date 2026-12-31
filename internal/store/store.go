@@ -128,11 +128,13 @@ func (s *Store) UnlockMutableState() {
 func (s *Store) Dispatch(action Action) {
 	select {
 	case <-s.loopDone:
+		releaseMarkers([]Action{action})
 		return
 	default:
 	}
-	s.actionQueue.add(action)
-	go s.drainActions()
+	if s.actionQueue.add(action) {
+		go s.drainActions()
+	}
 }
 
 func (s *Store) SetUpSubscribersForTesting(ctx context.Context) error {
@@ -142,13 +144,14 @@ func (s *Store) SetUpSubscribersForTesting(ctx context.Context) error {
 // Loop processes actions until the context is done or the engine finishes.
 // Call it at most once.
 func (s *Store) Loop(ctx context.Context) error {
-	defer close(s.loopDone)
-
 	err := s.subscribers.SetUp(ctx, s)
 	if err != nil {
+		close(s.loopDone)
 		return err
 	}
 	defer s.subscribers.TeardownAll(context.Background())
+	// Before the teardown, because it waits for programs that may still log.
+	defer close(s.loopDone)
 
 	// Set up a defer handler, and make sure to unlock the state
 	// if the control loop is interrupted by a panic.
@@ -171,8 +174,15 @@ func (s *Store) Loop(ctx context.Context) error {
 			hasStateLock = true
 
 			logCheckpoint := s.state.LogStore.Checkpoint()
+			onlyMarkers := true
 
 			for _, action := range actions {
+				if marker, ok := action.(streamMarker); ok {
+					close(marker.reached)
+					continue
+				}
+				onlyMarkers = false
+
 				var oldState EngineState
 				if s.logActions {
 					oldState = s.cheapCopyState()
@@ -206,6 +216,10 @@ func (s *Store) Loop(ctx context.Context) error {
 
 			s.stateMu.Unlock()
 			hasStateLock = false
+
+			if onlyMarkers {
+				continue
+			}
 		}
 
 		// Subscribers
@@ -257,6 +271,17 @@ func (s *Store) drainActions() {
 		select {
 		case s.actionCh <- actions:
 		case <-s.loopDone:
+			releaseMarkers(actions)
+		}
+	}
+}
+
+// Tells streams that nothing is left to wait for: their output was reduced, or
+// it never will be.
+func releaseMarkers(actions []Action) {
+	for _, action := range actions {
+		if marker, ok := action.(streamMarker); ok {
+			close(marker.reached)
 		}
 	}
 }
@@ -270,16 +295,19 @@ type actionQueue struct {
 	mu      sync.Mutex
 }
 
-func (q *actionQueue) add(action Action) {
+// Returns true if the queue was empty. Otherwise, whoever filled it has
+// already started a drain that will pick up this action too.
+func (q *actionQueue) add(action Action) bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	q.actions = append(q.actions, action)
+	return len(q.actions) == 1
 }
 
 func (q *actionQueue) drain() []Action {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	result := append([]Action{}, q.actions...)
+	result := q.actions
 	q.actions = nil
 	return result
 }
