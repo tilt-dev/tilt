@@ -17,6 +17,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 
+	"github.com/tilt-dev/fsnotify"
 	"github.com/tilt-dev/tilt/internal/controllers/core/filewatch/fsevent"
 	"github.com/tilt-dev/tilt/internal/controllers/fake"
 	"github.com/tilt-dev/tilt/internal/store"
@@ -216,6 +217,23 @@ func TestController_ShortRead(t *testing.T) {
 	var fw filewatches.FileWatch
 	f.MustGet(key, &fw)
 	assert.Contains(t, fw.Status.Error, "short read on readEvents()")
+}
+
+func TestController_EventOverflow(t *testing.T) {
+	f := newFixture(t)
+	key, _ := f.CreateSimpleFileWatch()
+
+	f.fakeMultiWatcher.Errors <- fsnotify.ErrEventOverflow
+
+	want := DetectedOverflowErrMsgInotify
+	if runtime.GOOS == "darwin" {
+		want = DetectedOverflowErrMsgDarwin
+	}
+	require.Eventually(t, func() bool {
+		var fw filewatches.FileWatch
+		f.MustGet(key, &fw)
+		return fw.Status.Error == want
+	}, timeout, interval, "overflow was not explained to the user")
 }
 
 func TestController_IgnoreEphemeralFiles(t *testing.T) {
