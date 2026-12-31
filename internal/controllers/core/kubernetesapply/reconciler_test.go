@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/davecgh/go-spew/spew"
@@ -23,10 +24,13 @@ import (
 	"github.com/tilt-dev/tilt/internal/k8s"
 	"github.com/tilt-dev/tilt/internal/k8s/testyaml"
 	"github.com/tilt-dev/tilt/internal/localexec"
+	"github.com/tilt-dev/tilt/internal/store"
 	"github.com/tilt-dev/tilt/internal/testutils/configmap"
 	"github.com/tilt-dev/tilt/internal/timecmp"
 	"github.com/tilt-dev/tilt/pkg/apis"
 	"github.com/tilt-dev/tilt/pkg/apis/core/v1alpha1"
+	"github.com/tilt-dev/tilt/pkg/logger"
+	"github.com/tilt-dev/tilt/pkg/model"
 )
 
 // Test constants
@@ -393,6 +397,53 @@ func TestGarbageCollectAllOnDelete_Cmd(t *testing.T) {
 	if assert.Len(t, calls, 2, "Expected 2 calls (1x apply + 1x delete)") {
 		assert.Equal(t, []string{"custom-delete-cmd"}, calls[1].Cmd.Argv)
 	}
+}
+
+func TestDeleteCmdOutputIsLimited(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFixture(t)
+		applyCmd, _ := f.createApplyCmd("custom-apply-cmd", testyaml.SanchoYAML)
+		ka := v1alpha1.KubernetesApply{
+			ObjectMeta: metav1.ObjectMeta{Name: "a"},
+			Spec: v1alpha1.KubernetesApplySpec{
+				ApplyCmd:  &applyCmd,
+				DeleteCmd: &v1alpha1.KubernetesApplyCmd{Args: []string{"custom-delete-cmd"}},
+			},
+		}
+		f.Create(&ka)
+
+		// A store whose loop doesn't run.
+		st := store.NewStore(store.EmptyReducer, false)
+		f.r.st = st
+		f.r.execer = burstExecer{}
+		require.NoError(t, f.Client.Delete(f.Context(), &ka))
+		var logged int
+		ctx := logger.WithLogger(f.Context(), logger.NewFuncLogger(false, logger.InfoLvl,
+			func(_ logger.Level, _ logger.Fields, b []byte) error {
+				logged += len(b)
+				return nil
+			}))
+		_, err := f.r.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: "a"}})
+		require.NoError(t, err)
+		require.Greater(t, logged, 100_000)
+		require.Less(t, logged, 1_000_000)
+
+		// Let go of everything that waits for the store.
+		ctx, cancel := context.WithCancel(ctx)
+		cancel()
+		_ = st.Loop(ctx)
+		time.Sleep(time.Second)
+	})
+}
+
+// Runs a command that writes 4MB.
+type burstExecer struct{}
+
+func (burstExecer) Run(_ context.Context, _ model.Cmd, runIO localexec.RunIO) (int, error) {
+	for range 4000 {
+		_, _ = runIO.Stdout.Write([]byte(strings.Repeat("x", 999) + "\n"))
+	}
+	return 0, nil
 }
 
 func TestGarbageCollectAllOnDisable(t *testing.T) {

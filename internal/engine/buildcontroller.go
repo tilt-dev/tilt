@@ -185,6 +185,7 @@ func (c *BuildController) buildContext(ctx context.Context, entry buildEntry, st
 	ctx = store.WithManifestLogHandler(ctx, st, entry.name, entry.spanID)
 
 	ctx, cancel := context.WithCancel(ctx)
+	ctx = store.WithStreamLogger(ctx, st)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.stopBuildFns[entry.name] = cancel

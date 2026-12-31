@@ -108,7 +108,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, request reconcile.Request) (
 
 		r.recordDelete(nn)
 		toDelete := r.garbageCollect(nn, true)
-		r.bestEffortDelete(ctx, nn, toDelete, "garbage collecting Kubernetes objects")
+		r.bestEffortDelete(store.WithStreamLogger(ctx, r.st), nn, toDelete, "garbage collecting Kubernetes objects")
 		r.clearRecord(nn)
 
 		r.st.Dispatch(kubernetesapplys.NewKubernetesApplyDeleteAction(request.NamespacedName.Name))
@@ -120,6 +120,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, request reconcile.Request) (
 
 	// Get configmap's disable status
 	ctx = store.MustObjectLogHandler(ctx, r.st, &ka)
+	ctx = store.WithStreamLogger(ctx, r.st)
 	disableStatus, err := configmap.MaybeNewDisableStatus(ctx, r.ctrlClient, ka.Spec.DisableSource, ka.Status.DisableStatus)
 	if err != nil {
 		return ctrl.Result{}, err

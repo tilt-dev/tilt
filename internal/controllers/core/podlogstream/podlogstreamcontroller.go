@@ -353,8 +353,14 @@ func (c *Controller) consumeLogs(watch *podLogWatch, st store.RStore) {
 
 	ns := watch.namespace
 	startReadTime := watch.startWatchTime
+	prefix := ""
 	if watch.shouldPrefix {
-		prefix := fmt.Sprintf("[%s] ", watch.cName)
+		prefix = fmt.Sprintf("[%s] ", watch.cName)
+	}
+	// Each start of a container gets a limit of its own. Kubernetes waits longer
+	// and longer between restarts, so that can't add up to much.
+	output := store.NewStreamLimit(st, c.clock).Logger(ctx, prefix)
+	if watch.shouldPrefix {
 		ctx = logger.WithLogger(ctx, logger.NewPrefixedLogger(prefix, logger.Get(ctx)))
 	}
 
@@ -409,7 +415,7 @@ func (c *Controller) consumeLogs(watch *podLogWatch, st store.RStore) {
 			}
 		}()
 
-		writer := &errorCapturingWriter{underlying: logger.Get(ctx).Writer(logger.InfoLvl)}
+		writer := &errorCapturingWriter{underlying: output.Writer(logger.InfoLvl)}
 		_, err = io.Copy(writer, reader)
 		_ = readCloser.Close()
 		close(done)

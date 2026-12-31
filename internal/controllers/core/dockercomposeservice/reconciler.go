@@ -118,6 +118,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, request reconcile.Request) (
 
 	// Get configmap's disable status
 	ctx = store.MustObjectLogHandler(ctx, r.st, &obj)
+	ctx = store.WithStreamLogger(ctx, r.st)
 	disableStatus, err := configmap.MaybeNewDisableStatus(ctx, r.ctrlClient, obj.Spec.DisableSource, obj.Status.DisableStatus)
 	if err != nil {
 		return ctrl.Result{}, err

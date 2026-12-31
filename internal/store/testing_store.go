@@ -71,6 +71,11 @@ func (s *TestingStore) RUnlockState() {
 }
 
 func (s *TestingStore) Dispatch(action Action) {
+	if marker, ok := action.(streamMarker); ok {
+		close(marker.reached)
+		return
+	}
+
 	s.actionsMu.Lock()
 	defer s.actionsMu.Unlock()
 
