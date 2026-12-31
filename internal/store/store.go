@@ -131,8 +131,9 @@ func (s *Store) Dispatch(action Action) {
 		return
 	default:
 	}
-	s.actionQueue.add(action)
-	go s.drainActions()
+	if s.actionQueue.add(action) {
+		go s.drainActions()
+	}
 }
 
 func (s *Store) SetUpSubscribersForTesting(ctx context.Context) error {
@@ -270,16 +271,19 @@ type actionQueue struct {
 	mu      sync.Mutex
 }
 
-func (q *actionQueue) add(action Action) {
+// Returns true if the queue was empty. Otherwise, whoever filled it has
+// already started a drain that will pick up this action too.
+func (q *actionQueue) add(action Action) bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	q.actions = append(q.actions, action)
+	return len(q.actions) == 1
 }
 
 func (q *actionQueue) drain() []Action {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	result := append([]Action{}, q.actions...)
+	result := q.actions
 	q.actions = nil
 	return result
 }
